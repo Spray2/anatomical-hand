@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import loadMujoco from './vendor/mujoco/mujoco.js';
-import { Blood } from './blood.js?v=4';
+import { Blood } from './blood.js?v=5';
 import { Fatigue, supplyGroup } from './fatigue.js?v=1';
 import { HandIK, Twin } from './twin.js?v=15';
 
@@ -102,7 +102,7 @@ let mj, model, data, mulBuf;
 const st = { mode: params.get('mode') === 'muscle' ? 'muscle' : 'pose', running: true, speed: 1, simAcc: 0, steps: 0,
              gesture: params.get('gesture') ?? 'relax', amax: 1, lower: 0, lowerGoal: -Number(params.get('height') ?? 0) / 100,
              grip: 0, obj0: null, objLift: 0, objOnTable: true, objMass: 1, seq: null, rtf: 0, seqDepth: 0.065, seqHold: 0.8, armSpeed: 0.15, gripEffort: 0.8, armFree: false,
-             trauma: null, traumaMsg: '', pitch: 0, pitchGoal: 0, fallHeight: 0.10, fallMass: 3, hammerSpeed: 4, hammerMass: 0.6, ballSpeed: 8, wristForce: 0,
+             trauma: null, traumaMsg: '', pitch: 0, pitchGoal: 0, fallHeight: 0.10, fallMass: 3, hammerSpeed: 5, hammerMass: 0.6, ballSpeed: 8, wristForce: 0,
              // circulation (stage 4): cuff pressures (mmHg), wrist height above the heart at the start pose (m)
              cuff: { radial: 0, ulnar: 0, tourniquet: 0 }, heartH: 0, woundPress: false, examPress: null, circ: null, bloodMsg: '' };
 const ids = {};                               // names -> ids
@@ -509,7 +509,7 @@ function stepSim() {
 // carry), and each muscle-tendon force. A 4 ms average smooths single-step spikes of the contact solver.
 // Consequences: a torn tendon transmits nothing; a torn volar plate lets the joint go 60° past its stop; a fracture
 // turns the bone red and pain inhibits the muscles of that ray (capped at 20 %; the whole hand at 30 % for the wrist);
-// a contusion tints the soft tissue: the whole pulp, or a bruise on the skin where the hammer or the ball struck.
+// a contusion tints the soft tissue: the whole pulp, or a graded damage of the skin where the hammer struck.
 const TH = {                                    // failure loads (N, or N·m for torques), sources in NOTES.md
   // distal radius: the strength depends on the load's direction (Troy & Grabiner 2007, J Biomech 40:1670, finite elements
   // of one radius): 2752 N along the axis, 1448 N for a load [-0.139, 0.356, -0.924] (medial, dorsal, axial), i.e. 22.5°
@@ -522,8 +522,16 @@ const TH = {                                    // failure loads (N, or N·m for
   volarPlateMCP: 1.0,  // ESTIMATE: ~170 N (thumb MCP collaterals 170-187 N) at ~6 mm
   fdpInsertion: 400,   // FDP insertion avulsion (jersey finger): 263-548 N (Felder 2013)
   pulpContusion: 300,  // finger crush: 300 N gave skin contusion and superficial lesions (Hohendorff 2012)
-  bruise: 300,         // struck finger: the same finger-crush value; on the metacarpals it is an ESTIMATE (no hand-back value found)
+  // Skin struck by the hammer, peak force (N): redness, bruise, abrasion, split.
+  // Finger: 78 N = first subcutaneous bleeding in a finite-element finger (10 mm indenter, Results Eng 2025, conservative);
+  // 300 N = superficial skin lesions, 16 of 20 cadaver fingers injured, and 500 N = open crush injuries (Hohendorff 2012).
+  // Bruise 141 N: 25th percentile of a log-logistic with 80 % at 300 N and the shape measured on the back of the hand (3.29).
+  // Back of the hand: bruise 249 N = 25th percentile in volunteers, 14 mm flat face (Behrens 2023, J Biomech 151:111517);
+  // the other three values there are ESTIMATES (no open wounds up to ~900 N on the forearm in the same tests)
+  skinFinger: [78, 141, 300, 500], skinBack: [140, 249, 500, 1000],
 };
+// 0 nothing, 1 redness, 2 bruise, 3 abrasion, 4 split skin
+const skinGrade = (x) => { let k = 0; while (k < 4 && x.peak >= x.grades[k]) k++; return k; };
 const radiusLimit = (deg) => TH.radius + (TH.radiusOff - TH.radius) * Math.min(1, deg / TH.radiusOffDeg);
 const RAYS = { 2: ['second', 'indice'], 3: ['third', 'medio'], 4: ['fourth', 'anulare'], 5: ['fifth', 'mignolo'] };
 let INJ = [], extF = null, limT = null, injLog = [], pulpF = null, pulpN = null, hitF = null;
@@ -532,16 +540,19 @@ function buildInjuries() {
   const A = (n) => mus.find((m) => m.name === n);
   const bone = (body, label, limit, ray) => ({ id: body, label, kind: 'fracture', body: B(body), limit, ray, unit: 'N', read: () => extF[B(body)] });
   INJ = [];
-  // a bruise where an object struck: the force of the hammer or the ball on that bone (not the table under the hand)
-  const bruise = (body, label, ray) => ({ id: `br_${body}`, label: `Livido · ${label}`, kind: 'contusion', site: B(body), limit: TH.bruise, ray, unit: 'N', read: () => hitF[B(body)] });
+  // the skin where the hammer struck: its force on that bone (not the table's). The ball is left out: these thresholds are
+  // for small hard faces, and a 40 mm convex body needs about 2.5 times the force (Behrens 2023)
+  const bruise = (body, name, ray, back = false) => { const g = back ? TH.skinBack : TH.skinFinger;
+    return { id: `br_${body}`, get label() { return `${['Pelle', 'Pelle', 'Livido', 'Livido ed escoriazione', 'Pelle spaccata'][skinGrade(this)]} · ${name}`; },
+      kind: 'contusion', site: B(body), grades: g, limit: g[1], ray, unit: 'N', read: () => hitF[B(body)] }; };
   INJ.push({ id: 'radius', label: 'Radio distale (polso)', kind: 'fracture', body: B('radius_r'), limit: TH.radius, ray: 'wrist', unit: 'N', read: () => st.wristForce, tilt: () => st.wristTilt });
   INJ.push(bone('firstmc_r', '1° metacarpo (pollice)', TH.metacarpal, 1));
   INJ.push(bone('proximal_thumb_r', 'Falange prossimale del pollice', TH.phalanx, 1));
   INJ.push(bone('distal_thumb_r', 'Falange distale del pollice', TH.phalanx, 1));
-  INJ.push(bruise('firstmc_r', '1° metacarpo (stima)', 1), bruise('proximal_thumb_r', 'falange prossimale del pollice', 1));
+  INJ.push(bruise('firstmc_r', '1° metacarpo', 1, true), bruise('proximal_thumb_r', 'falange prossimale del pollice', 1));
   for (const n of [2, 3, 4, 5]) {
     const [en, it] = RAYS[n];
-    INJ.push(bruise(`${en}mc_r`, `dorso, ${n}° metacarpo (stima)`, n), bruise(`${n}proxph_r`, `falange prossimale, ${it}`, n), bruise(`midph${n}_r`, `falange media, ${it}`, n));
+    INJ.push(bruise(`${en}mc_r`, `dorso, ${n}° metacarpo`, n, true), bruise(`${n}proxph_r`, `falange prossimale, ${it}`, n), bruise(`midph${n}_r`, `falange media, ${it}`, n));
     INJ.push(bone(`${en}mc_r`, `${n}° metacarpo (${it})`, TH.metacarpal, n));
     INJ.push(bone(`${n}proxph_r`, `Falange prossimale · ${it}`, TH.phalanx, n));
     INJ.push(bone(`midph${n}_r`, `Falange media · ${it}`, TH.phalanx, n));
@@ -573,7 +584,7 @@ function computeLoads() {
       mj.mj_contactForce(model, data, k, f);
       const fn = Math.abs(f.GetView()[0]), b = h1 ? b1 : b2;
       extF[b] += fn;
-      if (hit) { st.hitForce += fn; hitF[b] += fn; }
+      if (hit) { st.hitForce += fn; if (b1 === ids.hammer || b2 === ids.hammer) hitF[b] += fn; }
       if (soft) { pulpF[b] += fn; pulpN[b]++; }                        // through the soft pulp: one contact per vertex
     }
     cv.delete();
@@ -619,9 +630,10 @@ function checkInjuries() {
     }
     if (avg / lim > x.tpeak / x.tlimit) { x.tpeak = avg; x.tlimit = lim; x.tDeg = x.deg; }   // peak of the current trauma (reset by startTrauma)
     if (!x.injured && avg >= lim) injure(x);
+    if (x.grades && !x.wound && avg >= x.grades[3]) splitSkin(x);
   }
 }
-// calls fn(body of the hand, position, normal force, object is the hammer or the ball) for every contact with an object
+// calls fn(body of the hand, position, normal force, object is the hammer) for every contact with an object
 function eachTouch(fn) {
   const n = data.ncon, root = model.body_rootid; if (!n) return;
   const cv = data.contact, f = _f6();
@@ -630,7 +642,7 @@ function eachTouch(fn) {
     const p = h1 !== h2 ? Array.from(c.pos) : null; c.delete();
     if (!p) continue;
     mj.mj_contactForce(model, data, k, f); const o = h1 ? b2 : b1;
-    fn(h1 ? b1 : b2, p, Math.abs(f.GetView()[0]), o === ids.hammer || o === ids.ball);
+    fn(h1 ? b1 : b2, p, Math.abs(f.GetView()[0]), o === ids.hammer);
   }
   cv.delete();
 }
@@ -642,10 +654,19 @@ function onSkinBone(b, w) {
   const R = data.xmat, X = data.xpos, d = [0, 1, 2].map((i) => w[i] - X[3 * s + i]);
   return { body: id2name('mjOBJ_BODY', s), p: [0, 1, 2].map((j) => R[9 * s + j] * d[0] + R[9 * s + 3 + j] * d[1] + R[9 * s + 6 + j] * d[2]) };
 }
+function skinPoint(at) {                                              // back to the world
+  const b = name2id('mjOBJ_BODY', at.body), R = data.xmat, X = data.xpos, p = at.p;
+  return [0, 1, 2].map((i) => X[3 * b + i] + R[9 * b + 3 * i] * p[0] + R[9 * b + 3 * i + 1] * p[1] + R[9 * b + 3 * i + 2] * p[2]);
+}
 function strikePoint(b, onlyHit) {                                    // force-weighted centre of the contacts on b
   const w = [0, 0, 0]; let f = 0;
   eachTouch((h, p, fn, hit) => { if (h === b && (hit || !onlyHit)) { f += fn; for (let i = 0; i < 3; i++) w[i] += fn * p[i]; } });
   return f > 0 ? onSkinBone(b, w.map((v) => v / f)) : null;
+}
+// split skin bleeds from the small veins of that region (no artery is cut)
+function splitSkin(x) {
+  const bd = blood?.beds.find((b) => (x.ray > 1 && x.grades === TH.skinBack ? b.region === 'dorsum' : b.bodies.includes(x.site))); if (!bd) return;
+  x.wound = blood.split(bd.k, x.label);
 }
 function injure(x) {
   x.injured = true; x.t = data.time;
@@ -672,7 +693,7 @@ function healAll() {
   for (const x of INJ) {
     if (x.injured && x.kind === 'tendon') { const m = x.muscle; model.actuator_gainprm[10 * m.i + 2] = m.F0save; model.actuator_biasprm[10 * m.i + 2] = m.F0save; m.prm[2] = m.F0save; m.bprm[2] = m.F0save; m.torn = false; }
     if (x.injured && x.kind === 'ligament') model.jnt_range[2 * x.joint] = hand.find((j) => j.j === x.joint).lo0;
-    Object.assign(x, { peak: 0, tpeak: 0, limit: x.limit0 ?? x.limit, tlimit: x.limit0 ?? x.limit, buf: [], tbuf: [], at: null, injured: false, t: null });
+    Object.assign(x, { peak: 0, tpeak: 0, limit: x.limit0 ?? x.limit, tlimit: x.limit0 ?? x.limit, buf: [], tbuf: [], at: null, wound: x.kind === 'laceration' ? x.wound : null, injured: false, t: null });
   }
   for (const m of mus) { m.cap = 1; m.avail = 1; }
   fat?.reset();
@@ -683,6 +704,7 @@ function healAll() {
   paintInjuries();
 }
 const FRACTURED = new THREE.Color(0xd8331f), BRUISE = new THREE.Color(0x8d5f68), TORN = new THREE.Color(0x4a4d55);
+let pulpVis = null;                                  // set with the controls: hides pulps and rings under an opaque skin
 const markers = [];                                  // red rings at the joints whose volar plate tore
 function paintInjuries() {
   const frac = new Set(INJ.filter((x) => x.injured && x.kind === 'fracture').map((x) => x.body));
@@ -703,6 +725,7 @@ function paintInjuries() {
     const mesh = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0022, 8, 24), new THREE.MeshBasicMaterial({ color: 0xff3b1f }));
     mesh.renderOrder = 5; mjRoot.add(mesh); markers.push({ mesh, joint: x.joint });
   }
+  pulpVis?.();
   renderInjuries();
 }
 const fmtLoad = (x, v) => (x.unit === 'N·m' ? `${num(v, 2)} N·m` : v >= 1000 ? `${num(v / 1000, 2)} kN` : `${Math.round(v)} N`);
@@ -817,6 +840,7 @@ function startTrauma(kind) {
   if (st.mode !== 'pose') $('m-pose').click();
   st.seq = null; st.trauma = { kind, phase: 0, t: 0, hit: null, peakV: 0, peakF: 0, t0: data.time };
   for (const x of INJ) { x.tpeak = 0; x.tlimit = x.limit0 ?? x.limit; }  // the summary reports what this trauma did, see finishTrauma
+  setHammerMass(st.hammerMass);                             // now, not at the blow: the last blow's hammer lay on the table while the hand got ready
   setArmFree(false); parkAll();
   // hammer: the relaxed hand resting on the table (fingers gently curled, as on a workbench). With the open hand only
   // the fingertips touched and the finger bridged between knuckle and tip: the blow bent it backwards
@@ -895,7 +919,8 @@ function finishTrauma(what) {
     (again.length ? `; già lesionati e colpiti di nuovo oltre la soglia: ${lab(again)}` : '') +
     (!hurt.length && !again.length && near ? ` (la più vicina: ${near.label.toLowerCase()} al ${Math.round(100 * near.tpeak / near.tlimit)}% della soglia)` : '');
   // the loads of this blow alone (the list above keeps the highest since "Guarisci")
-  st.last = { what, force: s.peakF, rows: INJ.filter((x) => x.tpeak >= 0.05 * x.tlimit).sort((p, q) => q.tpeak / q.tlimit - p.tpeak / p.tlimit).slice(0, 5)
+  st.last = { what, force: s.peakF, rows: INJ.filter((x) => x.tpeak >= 0.05 * x.tlimit).sort((p, q) => q.tpeak / q.tlimit - p.tpeak / p.tlimit)
+    .filter((x, i, a) => !x.grades || a.slice(0, i).filter((y) => y.grades).length < 2).slice(0, 5)   // at most two skin rows
     .map((x) => ({ label: x.label, unit: x.unit, load: x.tpeak, limit: x.tlimit, deg: x.tilt ? x.tDeg : null })) };
   st.trauma = null;
   document.querySelectorAll('#traumas button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
@@ -922,7 +947,7 @@ function renderInjuries() {
   const rows = [...INJ].sort((a, b) => (b.injured - a.injured) || (b.peak / b.limit - a.peak / a.limit)).slice(0, 10);
   box.innerHTML = rows.map((x) => {
     const r = x.injured ? 1 : Math.min(1, x.peak / x.limit), col = r >= 1 ? 'var(--bad)' : r >= 0.6 ? 'var(--warn)' : 'var(--ok)';
-    const v = x.kind === 'laceration' ? `sanguina ${num(blood.leakFlow(x.wound.node) * 60, 1)} ml/min` : `${fmtLoad(x, x.peak)} / ${fmtLoad(x, x.limit)}${x.tilt && x.peak > 0 ? ` a ${Math.round(x.peakDeg)}°` : ''}`;
+    const v = x.kind === 'laceration' ? `sanguina ${num(blood.leakFlow(x.wound.node) * 60, 1)} ml/min` : `${fmtLoad(x, x.peak)} / ${fmtLoad(x, x.limit)}${x.tilt && x.peak > 0 ? ` a ${Math.round(x.peakDeg)}°` : ''}${x.wound ? ` · sanguina ${num(blood.leakFlow(x.wound.node) * 60, 1)} ml/min` : ''}`;
     return `<div class="irow${x.injured ? ' hurt' : ''}"><span class="n">${x.injured ? '✕ ' : ''}${x.label}</span>` +
       `<span class="bar"><i style="width:${Math.round(r * 100)}%;background:${col}"></i></span><span class="v">${v}</span></div>`;
   }).join('');
@@ -1015,7 +1040,7 @@ function stepBlood(dt) {
   for (const [k, list] of Object.entries(ids.cuff)) for (const li of list) blood.links[li].pext = Math.max(blood.links[li].pext, st.cuff[k]);
   for (const w of blood.wounds) {                          // firm direct pressure on the wound: 150 mmHg
     blood.leakP[w.node] = st.woundPress ? 150 : 0;
-    if (st.woundPress) blood.links[w.edge].pext = Math.max(blood.links[w.edge].pext, 150);
+    if (st.woundPress && w.edge >= 0) blood.links[w.edge].pext = Math.max(blood.links[w.edge].pext, 150);
   }
   blood.step(dt);
   updateFatigue(dt);
@@ -1175,9 +1200,9 @@ function updateDrops(dt) {
   for (const w of blood.wounds) {
     w.acc = (w.acc ?? 0) + blood.leakFlow(w.node) * dt * st.speed;
     while (w.acc > 0.05 && drops.length < 160) {
-      w.acc -= 0.05; const i = w.node;
-      drops.push({ x: blood.pos[3 * i], y: blood.pos[3 * i + 1], z: blood.pos[3 * i + 2] - 0.004, v: 0 });
-      if (!puddle.visible) { puddle.visible = true; puddle.position.set(blood.pos[3 * i], blood.pos[3 * i + 1], ids.tableTop + 0.0004); }
+      w.acc -= 0.05; const i = w.node, x = INJ.find((q) => q.wound === w && q.at), o = x ? skinPoint(x.at) : [0, 1, 2].map((k) => blood.pos[3 * i + k]);
+      drops.push({ x: o[0], y: o[1], z: o[2] - 0.004, v: 0 });
+      if (!puddle.visible) { puddle.visible = true; puddle.position.set(o[0], o[1], ids.tableTop + 0.0004); }
     }
   }
   let n = 0;
@@ -1248,7 +1273,7 @@ function buildSkin() {
   mjRoot.add(mesh);
   // regions -> capillary bed
   const bedOf = hdr.regions.map((r) => (blood ? blood.beds.findIndex((bd) => bd.region === r) : -1));
-  skin = { mesh, bones, bodies, region, col, pos, bedOf, rest, si, sw, boneNames: hdr.bones.map((b) => b.body), wound: new Uint8Array(n), bruise: new Float32Array(n), ...blendRegions(region, index, hdr.regions.length),
+  skin = { mesh, bones, bodies, region, col, pos, bedOf, rest, si, sw, boneNames: hdr.bones.map((b) => b.body), wound: new Uint8Array(n), bruise: new Float32Array(n), red: new Float32Array(n), raw: new Float32Array(n), slit: new Uint8Array(n), ...blendRegions(region, index, hdr.regions.length),
            mask: new Float32Array(n), free: hdr.regions.map(() => 1), held: hdr.regions.map(() => false), tPress: 0, verts: hdr.regions.map((_, r) => Uint32Array.from(region.keys()).filter((i) => region[i] === r)) };
   syncSkin();
 }
@@ -1331,16 +1356,17 @@ function syncSkin() {
   skin.bedOf.forEach((k, r) => { if (k >= 0) { const bd = blood.beds[k]; vP[r] = bd.V / bd.Vrest; de[r] = stagnant(bd.q / bd.Q0); } });
   const col = skin.col, wd = skin.wound, br = skin.bruise, vF = skin.free, { rId, rW, mask } = skin, T = [SKIN_TONE.r, SKIN_TONE.g, SKIN_TONE.b];
   for (let i = 0; i < wd.length; i++) {
-    if (wd[i]) { col[3 * i] = WOUND.r; col[3 * i + 1] = WOUND.g; col[3 * i + 2] = WOUND.b; continue; }
+    if (wd[i] || skin.slit[i]) { col[3 * i] = WOUND.r; col[3 * i + 1] = WOUND.g; col[3 * i + 2] = WOUND.b; continue; }
     let v = 0, d = 0;
     for (let q = 0; q < 3; q++) {
       const r = rId[3 * i + q], w = rW[3 * i + q]; if (!w) continue;
       v += w * (vF[r] + mask[i] * (vP[r] - vF[r])); d += w * de[r] * (skin.held[r] ? mask[i] : 1);
     }
-    v = Math.min(v, 3);
+    v = Math.min(v + 1.3 * skin.red[i], 3.5);           // redness after a blow: dilated capillaries
     // a bruise is blood outside the vessels: pressing does not blanch it
     const b = br[i];
     for (let c = 0; c < 3; c++) col[3 * i + c] = T[c] * bloodTint(c, v, d) * (b > 0 ? Math.exp(-K_BRUISE[c] * b) : 1);
+    if (skin.raw[i] > 0) for (let c = 0; c < 3; c++) col[3 * i + c] += (RAW[c] - col[3 * i + c]) * skin.raw[i];
   }
   skin.mesh.geometry.attributes.color.needsUpdate = true;
 }
@@ -1539,12 +1565,16 @@ function drawUnderSkin(p, q, depth, r, put, key) {
 // resting tone to CIELAB 45, 24, 6, a dusky red-purple; ESTIMATE). It fades out by 8-9 mm with an uneven edge: the
 // haemoglobin of a 10 mm pool spreads from 5 to 8 mm in the first hours (Stam 2010, Med Biol Eng Comput 48).
 // Drawn at once: the page runs seconds, not hours
+const RAW = [0.36, 0.045, 0.035];                          // scraped skin: raw dermis (linear RGB, a choice)
 const BRUISE_OUT = 0.009, K_BRUISE = [0.94, 1.33, 0.82];
 function paintBruises() {
   if (!skin) return;
-  skin.bruise.fill(0);
+  for (const k of ['bruise', 'red', 'raw', 'slit']) skin[k].fill(0);
   for (const x of INJ) {
-    if (!x.injured || !x.at) continue;
+    const grade = x.grades ? skinGrade(x) : x.injured ? 2 : 0;
+    if (!x.at || !grade) continue;
+    // the bruise darkens and widens from its threshold to that of the abrasion
+    const sev = x.grades ? Math.min(1, Math.max(0, (x.peak - x.grades[1]) / (x.grades[2] - x.grades[1]))) : 1, wide = 0.75 + 0.45 * sev;
     const c = new THREE.Vector3(...x.at.p).applyMatrix4(skin.rest.get(x.at.body)), own = skin.boneNames.map((n) => n === x.at.body), P = skin.pos;
     // the contact point lies on the collision capsule, a few mm from the drawn skin: centre on the nearest vertex of that bone
     let best = -1, bd = 0.02 ** 2;
@@ -1552,12 +1582,18 @@ function paintBruises() {
     const d2 = (i, x, y, z) => (P[3 * i] - x) ** 2 + (P[3 * i + 1] - y) ** 2 + (P[3 * i + 2] - z) ** 2;
     for (let i = 0; i < skin.bruise.length; i++) { const d = d2(i, c.x, c.y, c.z); if (d < bd && on(i)) { bd = d; best = i; } }
     if (best < 0) continue;
-    const o = [P[3 * best], P[3 * best + 1], P[3 * best + 2]];
+    const o = [P[3 * best], P[3 * best + 1], P[3 * best + 2]], ax = new THREE.Vector3(0, 1, 0).transformDirection(skin.rest.get(x.at.body));   // y = the bone's long axis
     for (let i = 0; i < skin.bruise.length; i++) {
-      const d = Math.sqrt(d2(i, ...o)); if (d >= 1.4 * BRUISE_OUT) continue;
-      const wob = 1 + 0.18 * Math.sin(900 * P[3 * i] + 5 * c.x * 1e3) + 0.18 * Math.sin(1100 * P[3 * i + 1] + 700 * P[3 * i + 2]);
-      const u = Math.min(1, d / (BRUISE_OUT * wob)), q = Math.min(1, Math.max(0, (1 - u) / 0.55)), w = q * q * (3 - 2 * q);   // full within ~45 % of the radius
-      skin.bruise[i] = Math.max(skin.bruise[i], w);
+      const d = Math.sqrt(d2(i, ...o)); if (d >= 0.02) continue;
+      const wob = 1 + 0.18 * Math.sin(900 * P[3 * i] + 5e3 * c.x) + 0.18 * Math.sin(1100 * P[3 * i + 1] + 700 * P[3 * i + 2]);
+      const soft = (r) => { const q = Math.min(1, Math.max(0, (1 - d / (r * wob)) / 0.55)); return q * q * (3 - 2 * q); };   // full within ~45 % of the radius
+      if (x.grades) skin.red[i] = Math.max(skin.red[i], soft(0.014));
+      if (grade >= 2) skin.bruise[i] = Math.max(skin.bruise[i], (0.5 + 0.5 * sev) * soft(BRUISE_OUT * wide));
+      if (grade >= 3) skin.raw[i] = Math.max(skin.raw[i], 0.75 * soft(0.006) * (0.6 + 0.4 * Math.sin(2300 * P[3 * i] + 1900 * P[3 * i + 1])));
+      if (grade >= 4) {                                     // the split runs along the bone: 14 x 3 mm (a choice)
+        const e = ax.x * (P[3 * i] - o[0]) + ax.y * (P[3 * i + 1] - o[1]) + ax.z * (P[3 * i + 2] - o[2]), side = Math.sqrt(Math.max(0, d * d - e * e));
+        if (Math.abs(e) < 0.007 && side < 0.0015 + 0.0006 * wob) skin.slit[i] = 1;
+      }
     }
   }
 }
@@ -1816,7 +1852,7 @@ function buildUI() {
   // the soft pulps stay visible with the skin: "Volumi" switches the model's capsules only
   const kindVis = (kind, on) => geomNodes.forEach((g) => { if (g.kind === kind && g.flex === undefined) g.node.visible = on; });
   // under an opaque skin the soft pulps are hidden: pressed, they bulge out of it as patches of another colour
-  const pulpVis = () => { const on = !(skin.mesh.visible && skin.mesh.material.opacity >= 1); for (const g of geomNodes) if (g.flex !== undefined) g.node.visible = on; };
+  pulpVis = () => { const on = !(skin.mesh.visible && skin.mesh.material.opacity >= 1); for (const g of geomNodes) if (g.flex !== undefined) g.node.visible = on; for (const k of markers) k.mesh.visible = on; };
   toggle('t-tendons', (on) => (tendonMesh.visible = on));
   toggle('t-volume', (on) => kindVis('volume', on));
   toggle('t-wrap', (on) => kindVis('wrap', on));
@@ -1977,6 +2013,6 @@ async function main() {
   };
   document.body.dataset.ready = '1';
   // regression run (tests/regress.py opens ?regress=post headless and receives the result)
-  if (params.has('regress')) import('./regress.js?v=8').then((r) => r.run({ report: params.get('regress') === 'post' ? '/__regress' : null }));
+  if (params.has('regress')) import('./regress.js?v=9').then((r) => r.run({ report: params.get('regress') === 'post' ? '/__regress' : null }));
 }
 main().catch((e) => { console.error(e); $('status').textContent = 'Errore: ' + (e.message || e); document.body.dataset.ready = 'error'; });

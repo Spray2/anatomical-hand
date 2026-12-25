@@ -67,15 +67,17 @@ ischaemic motor nerve block after 30–46 min (Hofmeijer 2013). Endurance test i
 
 **2026-12-25 — more realistic trauma.** Distal radius threshold that follows the load's direction (2.75 kN axial, 1.45 kN
 at 22.5°, Troy & Grabiner 2007), hammer up to 5 kg with a head that grows with the mass, bruises on the skin where the
-hammer or the ball strikes, loads of the last blow in the injury panel. Skin colour
-reworked: blood as light absorption, pallor only under the contact, blended regions, dusky bruises.
+hammer strikes, loads of the last blow in the injury panel. Skin colour
+reworked: blood as light absorption, pallor only under the contact, blended regions, dusky bruises. Graded skin damage from the
+hammer: redness, bruise, abrasion, split skin that bleeds.
 
 ## Open items
 
 - Stage 5: test wrist and elbow following on a real webcam.
 - Stage 6: design the game avatar (candidate: a climbing game — grip, fingertip pressure, flexor pulley rupture,
   falls). Settle the model's licence provenance first if it is commercial (see `THIRD_PARTY.md`).
-- Bruises do not change colour with time and do not swell; no fingernails (they blanch when pressed); the bruise threshold on the back of the hand is an estimate.
+- Bruises do not change colour with time and do not swell; no fingernails (they blanch when pressed) or slow the hand.
+- Skin damage: the finger bruise threshold and the split on the back of the hand are estimates; only the hammer causes it.
 - Distal radius threshold between and beyond the two directions computed by Troy & Grabiner 2007 is an estimate; the
   fall always has the forearm at 50°.
 - Skin that folds better at the joints (a carpal bone shows through the extended-wrist crease).

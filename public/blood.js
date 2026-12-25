@@ -288,13 +288,20 @@ export class Blood {
     this.wounds.push(w); this.leak[i] = G; L.f = 1;
     return w;
   }
+  // split skin over bed k: a leak from the small veins under it (the bed's vein node; veins run on the back of the hand).
+  // ESTIMATE: sized to start at about 2 ml/min at a venous pressure of 8 mmHg, so raising the hand slows it
+  split(k, label) {
+    const i = this.beds[k].vein, G = 2 / 60 / (8 * tube.a(8) ** 2), w = { node: i, edge: -1, G, t: 0, label, clot: 1, spasm: 1 };
+    if (!this.leak[i]) this.leak[i] = G;
+    this.wounds.push(w); return w;
+  }
   // traumatic vasospasm: the lumen narrows to 15-20 % for 10-20 min (rabbit ear artery, Wadström 1990); here to 25 %
   // with a 30 s time constant (the onset time is not given). Clotting: Ivy bleeding time 5 min (2.5-7.5) for a small
   // cut (Zeigler 1990), here a 150 s time constant, 40 s under firm pressure. Bleeding rates of human digital arteries
   // were not found in the literature: the initial flow comes from the network itself.
   woundState(w, dt) {
     w.t += dt;
-    w.spasm = 1 - 0.75 * (1 - Math.exp(-w.t / 30));
+    w.spasm = w.edge < 0 ? 1 : 1 - 0.75 * (1 - Math.exp(-w.t / 30));
     const tau = this.leakP[w.node] > 60 ? 40 : 150;
     w.clot *= Math.exp(-dt / tau);
     this.leak[w.node] = w.G * w.spasm ** 4 * w.clot;

@@ -1606,3 +1606,57 @@ circa 5 giorni).
 
 **Non fatto:** l'unghia (sbianca in punta e arrossa al centro quando si preme, come negli studi di Mascaro sulle immagini dell'unghia), il colore del livido nel
 tempo, il gonfiore. La regressione non controlla i colori: giudicati su immagini.
+
+# Danni della martellata sulla pelle (2026-12-25)
+
+L'utente: "come è possibile che la martellata non genera danni sulla pelle?". Era una lacuna: l'unico danno della pelle
+era il livido a 300 N, e il colpo predefinito (0,6 kg a 4 m/s) dà circa 135 N al dito. Le ferite aperte da impatto non
+esistevano: sanguinava solo "Taglia".
+
+**Ora** la pelle sopra ogni osso colpito dal martello ha un danno a gradi, dalla forza massima (media su 4 ms):
+
+| | arrossamento | livido | escoriazione | pelle spaccata |
+|---|---|---|---|---|
+| dito | 78 N | 141 N | 300 N | 500 N |
+| dorso della mano | 140 N | 249 N | 500 N | 1000 N |
+
+- **Dorso, livido 249 N**: 25° percentile su volontari, cubo da 14 mm (Behrens 2023, J Biomech 151:111517). Gli altri tre
+  valori del dorso sono stime.
+- **Dito, 78 N**: primo sanguinamento sottocutaneo in un dito a elementi finiti (Results in Engineering 2025,
+  S2590123025013842; per gli autori è prudente). Lo stesso studio dà 285 N per la lacerazione.
+- **Dito, 300 e 500 N**: dita di cadavere schiacciate da un finestrino (Hohendorff 2012): a 300 N 16 su 20 lesionate, due
+  con lesione superficiale della pelle; a 500 N anche schiacciamenti aperti e fratture.
+- **Dito, livido 141 N: stima.** È il 25° percentile di una log-logistica che vale 80% a 300 N, con la forma 3,29 misurata
+  da Behrens con il cuneo. Con la forma del cubo (10,3) verrebbe circa 236 N.
+- **Sanguinamento: stima.** La spaccatura apre una perdita sulla vena della zona, dimensionata a circa 2 ml/min a 8 mmHg.
+  Nel modello parte da 2,7 ml/min dopo il colpo (picco breve più alto durante l'urto), poi cala con il coagulo; alzare
+  la mano la riduce. "Guarisci" la chiude. Non è tagliata nessuna arteria.
+- Le misure disegnate (spaccatura 14 x 3 mm, larghezza del livido) sono scelte grafiche.
+- Il pallone non dà più lividi: le soglie valgono per facce dure e piccole, e un corpo convesso da 40 mm richiede circa
+  2,5 volte la forza (Behrens 2023).
+
+**Velocità predefinita del martello: da 4 a 5 m/s.** A 4 m/s il dito, non appoggiato, cede e riceve
+132–143 N a seconda dello stato di partenza: proprio sulla soglia del livido, quasi sempre solo arrossamento. Le soglie non sono state adattate per far comparire il livido.
+
+| martello | forza sull'indice | pelle |
+|---|---|---|
+| 0,6 kg a 2 m/s | 71 N | niente |
+| 0,6 kg a 4 m/s | 132–143 N | arrossamento, al limite del livido |
+| 0,6 kg a 5 m/s | 184 N | livido |
+| 0,6 kg a 7 m/s | 349 N | livido ed escoriazione |
+| 0,6 kg a 9 m/s | 872 N | spaccata, sanguina |
+
+Con la pelle al 100% di opacità gli anelli arancioni delle placche volari rotte non si disegnano più; la lesione resta
+nell'elenco. "Ultimo colpo" mostra al massimo due righe di pelle.
+
+**Colpi ripetuti.** Dopo un colpo leggero, quello da 5 kg poteva ferire anche il pollice. La massa e la misura della testa
+cambiavano solo al momento del colpo, quindi durante la preparazione sul tavolo c'era ancora il martello precedente. Ora
+cambiano all'inizio: tre colpi da 5 kg, con colpi leggeri in mezzo, danno le stesse 12 lesioni.
+
+**Non fatto:** il livido non cambia nel tempo e non gonfia; niente avulsioni né ematoma sotto l'unghia. Il martello dopo
+l'urto è libero: come primo colpo a pagina appena aperta, quello da 5 kg può ancora rimbalzare sul pollice.
+
+**Regressione** (metà pagina, Chromium su Linux), primo giro: 71 superati, nessun FAIL, 2 CHANGED spiegati. Il colpo da 0,6 kg a
+4 m/s dava il livido al 101% della soglia, quindi un esito fragile: lo scenario `hammer` ora usa 3 m/s (100 N, nessuna
+lesione). È nuovo `hammer9ms` (9 m/s, pelle spaccata). I valori di riferimento di questi due sono aggiornati a mano,
+e la metà pagina è stata ripetuta per intero sulla versione finale: 73 superati, nessun FAIL. Metà Python non ripetuta: il modello non è cambiato.

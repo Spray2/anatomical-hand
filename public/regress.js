@@ -6,7 +6,7 @@
 //            (1.5 s of fist first); a posture is missed when any of its 4 joints ends more than 15 deg off
 //  gestures  the 7 gestures from rest, 2 s each: mean / max joint error, and the activation solve (KKT, iterations)
 //  dumbbell  the lift sequence with 1-4 kg
-//  trauma    fall, hammer (0.6 and 5 kg), ball: the message, the injured structures, NaN
+//  trauma    fall, hammer (0.6 kg at 3 and 9 m/s, 5 kg at 4 m/s), ball: the message, the injured structures, NaN
 //  errors    uncaught errors and console.error calls during the run
 const yieldNow = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
 const D = Math.PI / 180;
@@ -74,13 +74,16 @@ export async function run({ report = null } = {}) {
     a.setObjectMass(a.ids.objMass0);             // resetAll keeps the mass, and a 4 kg dumbbell on the table changes the fall
     // ---- trauma
     res.trauma = {};
-    for (const key of ['fall', 'hammer', 'hammer5kg', 'ball']) {
-      const kind = key.replace('5kg', ''), kg0 = a.st.hammerMass;
+    for (const key of ['fall', 'hammer', 'hammer9ms', 'hammer5kg', 'ball']) {
+      const kind = key.replace(/5kg|9ms/, ''), kg0 = a.st.hammerMass, v0 = a.st.hammerSpeed;
       say(`trauma ${key}`);
-      a.healAll(); a.resetAll(); if (key === 'hammer5kg') a.st.hammerMass = 5; a.startTrauma(kind);
+      a.healAll(); a.resetAll();
+      if (key === 'hammer5kg') a.st.hammerMass = 5;
+      a.st.hammerSpeed = { hammer9ms: 9, hammer5kg: 4 }[key] ?? 3;     // 3 m/s: at 4 the light hammer sits on the bruise threshold
+      a.startTrauma(kind);
       let n = 0; while ((a.st.trauma || a.st.after) && n < 60) { a.run(0.25); n++; }
       const inj = a.INJ();
-      a.st.hammerMass = kg0;
+      a.st.hammerMass = kg0; a.st.hammerSpeed = v0;
       res.trauma[key] = { injured: inj.filter((x) => x.injured).map((x) => x.id).sort(),
                            top: inj.filter((x) => x.peak > 0).sort((p, q) => q.peak / q.limit - p.peak / p.limit).slice(0, 3)
                              .map((x) => [x.id, +(x.peak / x.limit).toFixed(3)]),
@@ -143,7 +146,7 @@ async function fatigueChecks(a) {
 // The review found the capillary volume and the hyperaemia debt building up (rest drift to 113 % of the flow, the pulp
 // at 185 % of its blood after 4 refill presses). Numbers only; regress.py checks them against fixed ranges
 async function bloodChecks(net) {
-  const { Blood } = await import('./blood.js?v=4');
+  const { Blood } = await import('./blood.js?v=5');
   const DT = 0.004, beat = 60 / 72, nb = Math.round(beat / DT);
   const b = new Blood(net); b.init();
   for (let k = 0; k < 750; k++) b.step(DT);
