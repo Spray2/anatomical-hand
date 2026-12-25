@@ -65,6 +65,10 @@ plus the real skinned surface near the wrist); clearer trauma messages for repea
 recovery fed by each muscle's blood supply; no recovery under an occluding cuff, faster recovery in hyperaemia;
 ischaemic motor nerve block after 30–46 min (Hofmeijer 2013). Endurance test in the page.
 
+**2026-12-25 — piano study (branch only).** `public/piano/`: 88 physical keys, two mirrored hands driven by their muscles,
+string-and-hammer sound without samples. Plays "Ode to Joy" with both hands (78 of 78 notes, 2 extra); black keys and leaps
+("Für Elise") do not work well yet. Open: own project or not, arm model, a planner or learning for harder scores.
+
 ## Open items
 
 - Stage 5: test wrist and elbow following on a real webcam.

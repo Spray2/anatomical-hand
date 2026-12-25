@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mani al pianoforte · prova di fattibilità</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14171c; color: #e6e3dc; font: 15px/1.45 system-ui, sans-serif; overflow: hidden; }
+  #app canvas { display: block; }
+  #bar { position: fixed; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button, select { font: inherit; color: inherit; background: #262b33; border: 1px solid #444c58; border-radius: 6px; padding: 8px 14px; }
+  button:hover:not(:disabled) { background: #333a45; } button:disabled { opacity: .5; }
+  button:focus-visible, select:focus-visible { outline: 2px solid #ff9a5c; outline-offset: 2px; }
+  label { display: flex; gap: 6px; align-items: center; }
+  #msg { flex: 1 1 260px; font-variant-numeric: tabular-nums; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="bar">
+  <select id="score" aria-label="Brano"></select>
+  <button id="play" disabled>Suona</button>
+  <label><input type="checkbox" id="practised" checked> con le correzioni imparate</label>
+  <span id="msg" role="status">Caricamento del modello…</span>
+</div>
+<script type="module" src="./main.js?v=1"></script>
+</body>
+</html>

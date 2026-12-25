@@ -1,0 +1,259 @@
+// Two muscle-driven hands that read a score. Every CTRL seconds, for each hand:
+//   score -> path of each fingertip (hover, keystroke, hold, release) -> joint angles (damped least squares on the
+//   finger's 4 joints) -> joint torques (PD on the inertia + stiffness + the force the key needs) -> muscle activations
+//   (the same box-constrained problem as the main page: min |R a - tau|^2 + lambda |a|^2, 0 <= a <= 1).
+// The hands touch the keys only through contacts; nothing here moves a key or starts a sound.
+// practice(): after a run the measured onsets and hammer speeds correct the next one, note by note (iterative learning).
+import { RATIO, BLOW, LETOFF } from './action.js';
+
+const CTRL = 0.004;
+const LIFT = -0.05;              // m, height of the arm against duo.xml: every finger reaches the key bottom (static reach test)
+const BACK = -0.010;               // m, the hand a little back: long fingers stay clear of the black keys
+const NAT = { 1: 2, 2: 1, 3: 0, 4: -1, 5: -1.45 };              // keys from the middle finger; the model's little finger abducts 15 degrees at most
+const S_LET = (BLOW - LETOFF) / RATIO;
+const FJ = { 1: ['cmc_flexion', 'cmc_abduction', 'mp_flexion_r', 'ip_flexion_r'],
+  2: ['mcp2_flexion_r', 'mcp2_abduction_r', 'pm2_flexion_r', 'md2_flexion_r'], 3: ['mcp3_flexion_r', 'mcp3_abduction_r', 'pm3_flexion_r', 'md3_flexion'],
+  4: ['mcp4_flexion_r', 'mcp4_abduction_r', 'pm4_flexion', 'md4_flexion_r'], 5: ['mcp5_flexion_r', 'mcp5_abduction_r', 'pm5_flexion_r', 'md5_flexion_r'] };
+const TIP = { 1: 'distal_thumb_r', 2: 'distph2_r', 3: 'distph3_r', 4: 'distph4_r', 5: 'distph5_r' };
+const CAP = { 1: 'distal_thumb_coll_r', 2: 'distph2_coll_r', 3: 'distph3_coll_r', 4: 'distph4_coll_r', 5: '5distph_coll_r' };
+const WRIST = ['pro_sup_r', 'deviation_r', 'flexion_r'];
+// curved playing posture (rad), the pull of the null space
+const POSE = { 1: [-0.1, 0.35, -0.1, -0.15], 2: [0.5, 0.05, 0.7, 0.35], 3: [0.5, 0, 0.75, 0.35], 4: [0.5, 0, 0.75, 0.35], 5: [0.45, -0.05, 0.6, 0.3] };
+const PX = { 1: 0.018, 2: 0.042, 3: 0.045, 4: 0.042, 5: 0.030 };  // m from the key front: where each finger plays on white keys
+const PXB = { 1: 0.066, 2: 0.080, 3: 0.082, 4: 0.080, 5: 0.072 }; // on black keys
+const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+
+export class Player {
+  constructor(mj, model, data, cfg) {
+    Object.assign(this, { mj, model, data, cfg });
+    this.key = Object.fromEntries(cfg.keys.map((k) => [k.midi, k]));
+    this.id = (k, n) => { const i = mj.mj_name2id(model, mj.mjtObj['mjOBJ_' + k].value, n); if (i < 0) throw new Error('manca ' + n); return i; };
+    this.kin = new mj.MjData(model);                              // scratch: kinematics of the wanted posture
+    this.jac = new mj.DoubleBuffer(3 * model.nv); this.mul = new mj.DoubleBuffer(model.nv);
+    this.acc = new Array(model.nv).fill(0);
+    const nmus = (model.nu - 6) / 2;
+    this.hands = ['R', 'L'].map((s, h) => this.buildHand(s, h, nmus));
+    this.par = { kp: 1200, kt: 0.15, kd: 0.03, hover: 0.012, rel: 0.08, hold: 1.0, lam: 2e-5, pull: 0.5, kx: 350, bx: 3, fmax: 6 };
+    this.notes = []; this.fix = new Map(); this.time0 = 0;
+  }
+  buildHand(s, h, nmus) {
+    const m = this.model, J = [], add = (n, kt) => { const j = this.id('JOINT', `${s}_${n}`); J.push({ q: m.jnt_qposadr[j], d: m.jnt_dofadr[j], lo: m.jnt_range[2 * j], hi: m.jnt_range[2 * j + 1], kt }); return J.length - 1; };
+    const wrist = WRIST.map((n, i) => add(n, i ? 14 : 6));
+    const fingers = [1, 2, 3, 4, 5].map((f) => ({ f, J: FJ[f].map((n) => add(n, f === 1 ? 1.6 : 1.2)), site: this.id('SITE', `${s}_tip_${TIP[f]}`), notes: [], pad: this.id('GEOM', `${s}_pad_${TIP[f]}`), cap: this.id('GEOM', `${s}_${CAP[f]}`), low: 0.006 }));
+    const gp = m.actuator_gainprm, bp = m.actuator_biasprm, lr = m.actuator_lengthrange, a0 = m.actuator_acc0;
+    const mus = Array.from({ length: nmus }, (_, i) => { const a = h * nmus + i; return { a, lr: [lr[2 * a], lr[2 * a + 1]], g: Array.from(gp.slice(10 * a, 10 * a + 10)), b: Array.from(bp.slice(10 * a, 10 * a + 10)), acc0: a0[a] }; });
+    const car = ['x', 'y', 'z'].map((ax) => { const j = this.id('JOINT', `${s}_car_${ax}`); return { q: m.jnt_qposadr[j], d: m.jnt_dofadr[j], a: this.id('ACTUATOR', `${s}_car_${ax}`), ref: 0 }; });
+    const row = new Int16Array(m.nv).fill(-1); J.forEach((x, i) => (row[x.d] = i));
+    const n = nmus;
+    return { s, sg: s === 'R' ? 1 : -1, J, wrist, fingers, mus, car, row, qd: new Float64Array(J.length), qdPrev: new Float64Array(J.length), act: new Float64Array(n),
+      H: new Float64Array(n * n), f: new Float64Array(n), C: Array.from({ length: n }, () => new Float64Array(J.length)), way: [], lift: LIFT, wristFlex: 0,
+      sag: m.body_subtreemass[this.id('BODY', `${s}_carriage`)] * 9.81 / gp[10 * car[2].a] };   // servo offset that holds the arm's weight
+  }
+  // ---------------------------------------------------------------- the score becomes fingertip and arm paths
+  load(notes, lead = 1.0) {
+    this.lead = lead; this.notes = notes.map((n, i) => ({ ...n, i, t: n.t + lead }));
+    for (const H of this.hands) {
+      for (const F of H.fingers) F.notes = [];
+      const mine = this.notes.filter((n) => n.hand === H.s);
+      for (const n of mine) {
+        const c = this.fix.get(n.i) ?? { dt: 0, kv: 1 };
+        const vh = Math.sqrt(n.v * n.v + 2 * 9.81 * LETOFF), k = this.key[n.midi];
+        n.vk = Math.min((vh / RATIO) * c.kv, 1.6);                     // key speed wanted at let-off
+        n.T = Math.min(2 * S_LET / n.vk, 0.12);                        // constant acceleration from rest: s = v T / 2
+        n.t0 = n.t - n.T - c.dt; n.t1 = Math.max(n.t + n.dur, n.t0 + n.T + 0.04); n.k = k;
+        H.fingers[n.finger - 1].notes.push(n);
+      }
+      // arm: at each onset the hand sits where its playing fingers are over their keys (five-finger span)
+      H.way = [];
+      for (const n of mine) {
+        let w = H.way.at(-1);
+        if (!w || n.t - w.t > 0.02) H.way.push(w = { t: n.t, t0: n.t0, ys: [], ns: [], black: 0 });
+        const y = n.k.y - H.sg * NAT[n.finger] * 0.0235; w.ys.push(y); if (n.finger === 5) w.ys.push(y, y);   // the little finger decides
+        w.t0 = Math.min(w.t0, n.t0); w.ns.push(n); w.black += n.k.black ? 1 : 0;
+      }
+      for (const w of H.way) { w.y = w.ys.reduce((a, b) => a + b, 0) / w.ys.length; w.x = BACK + (w.black ? 0.03 : 0); }
+      if (!H.way.length) H.way.push({ t: 0, t0: 0, y: H.sg * -0.2, x: BACK });
+      // between onsets the arm moves just in time, and the keys are let go before it does (no pedal, no dragging)
+      for (let i = 1; i < H.way.length; i++) {
+        const a = H.way[i - 1], b = H.way[i], dist = Math.hypot(b.y - a.y, b.x - a.x);
+        b.arrive = b.t0 - 0.05; b.leave = Math.max(a.t + 0.05, b.arrive - (0.10 + 0.8 * dist));
+        if (dist > 0.004) for (const w of H.way.slice(0, i)) for (const n of w.ns) n.t1 = Math.min(n.t1, Math.max(b.leave, n.t0 + n.T + 0.03));
+      }
+      for (const F of H.fingers) {
+        F.notes.sort((a, b) => a.t0 - b.t0);
+        for (let i = 1; i < F.notes.length; i++) { const a = F.notes[i - 1], b = F.notes[i]; a.t1 = Math.min(a.t1, Math.max(b.t0 - 0.15, a.t0 + a.T + 0.03)); }
+      }
+    }
+  }
+  armAt(H, t) {
+    const W = H.way; let i = 1; while (i < W.length && W[i].leave < t) i++;
+    if (i === 1 || W.length === 1) return W[0];
+    const a = W[i - 2], b = W[i - 1], u = ease((t - b.leave) / Math.max(b.arrive - b.leave, 0.03));
+    return { y: a.y + (b.y - a.y) * u, x: a.x + (b.x - a.x) * u };
+  }
+  // wanted fingertip position (world), and force on the key (N)
+  tipAt(H, F, t, arm) {
+    const N = F.notes, P = this.par, back = arm.x; let i = 0; while (i < N.length && N[i].t1 < t) i++;
+    const n = N[i], prev = N[i - 1], spot = (k) => ({ x: k.black ? PXB[F.f] : PX[F.f] + BACK, y: k.y, top: k.top });
+    const o = { x: PX[F.f] + back, y: arm.y + H.sg * NAT[F.f] * 0.0235, top: back > 0.005 ? 0.012 : 0, fz: 0 };   // idle place in the hand
+    const go = (s, u) => { o.x += (s.x - o.x) * u; o.y += (s.y - o.y) * u; o.top += (s.top - o.top) * u; };
+    const near = n && (!prev || n.t0 - prev.t1 < 0.8);              // the next key comes soon: straight to it, no detour
+    if (n) go(spot(n.k), near ? 1 : ease((t - n.t0 + 0.45) / 0.35));
+    if (n && t >= n.t0) {                                            // keystroke: constant acceleration to let-off, then hold
+      const a = n.vk / n.T, tt = t - n.t0;
+      if (tt < n.T) { o.z = o.top - 0.5 * a * tt * tt; o.fz = this.cfg.mEff * a + 0.5; } else { o.z = o.top - this.cfg.dip - 0.001; o.fz = P.hold; }
+      return o;
+    }
+    let h = P.hover;                                                 // height over the key: up after the last note, down before the next
+    if (n) h *= 1 - ease((t - n.t0 + 0.08) / 0.07);
+    if (prev) {
+      const s = spot(prev.k), end = near ? Math.max(Math.min(n.t0 - 0.06, prev.t1 + 0.28), prev.t1 + 0.06) : prev.t1 + 0.28, u = ease((t - prev.t1 - 0.02) / (end - prev.t1 - 0.02));
+      go(s, 1 - u); h = -this.cfg.dip + (h + this.cfg.dip) * ease((t - prev.t1) / P.rel);
+    }
+    o.z = o.top + h;
+    return o;
+  }
+  // ---------------------------------------------------------------- one control tick
+  control(t) {
+    const { mj, model: m, data: d, kin } = this, nv = m.nv;
+    const xs = d.site_xpos, kq = kin.qpos, q = d.qpos, v = d.qvel, ctrl = d.ctrl;
+    for (const H of this.hands) {                                    // posture wanted: the arm on its path
+      const arm = (H.arm = this.armAt(H, t));
+      const ref = [arm.x, arm.y, H.lift ?? 0];
+      H.car.forEach((c, i) => { ctrl[c.a] = ref[i] + (i === 2 ? H.sag : 0); kq[c.q] = q[c.q]; });
+      H.wrist.forEach((r, i) => { H.qd[r] = [0, 0, H.wristFlex ?? 0][i]; kq[H.J[r].q] = q[H.J[r].q]; });
+      for (const F of H.fingers) { F.goal = this.tipAt(H, F, t, arm); }
+    }
+    this.solve(); this.solve();
+    this.acc.fill(0);
+    const P = this.par, kp = P.kp, kd = 2 * Math.sqrt(kp);
+    for (const H of this.hands) H.J.forEach((J, r) => {
+      if (r > 2) H.qd[r] = kin.qpos[J.q];
+      const w = Math.max(-25, Math.min(25, (H.qd[r] - H.qdPrev[r]) / CTRL)); J.w = this.fresh ? 0 : w; H.qdPrev[r] = H.qd[r];
+      this.acc[J.d] = kp * (H.qd[r] - q[J.q]) + kd * (J.w - v[J.d]);
+    });
+    this.fresh = false;
+    mj.mj_mulM(m, d, this.mul, this.acc);
+    const Ma = this.mul.GetView(), bias = d.qfrc_bias, pas = d.qfrc_passive;
+    for (const H of this.hands) {
+      const tau = new Float64Array(H.J.length);
+      H.J.forEach((J, r) => { tau[r] = Ma[J.d] + bias[J.d] - pas[J.d] + (r > 2 ? P.kt : 1) * J.kt * (H.qd[r] - q[J.q] + P.kd * (J.w - v[J.d])); });
+      // fingertip spring toward its path (N/m), plus the force the key needs: tau = J' F, wrist included for the latter
+      for (const F of H.fingers) {
+        mj.mj_jacSite(m, d, this.jac, null, F.site); const V = this.jac.GetView(), p = 3 * F.site, g = F.goal, low = this.lowest(F, d);
+        const e = [g.x - xs[p], g.y - xs[p + 1], g.z - (xs[p + 2] - low)], f = [0, 0, 0];
+        for (let k = 0; k < 3; k++) {
+          let vk = 0; for (const J of H.J) vk += V[k * nv + J.d] * v[J.d]; for (const c of H.car) vk += V[k * nv + c.d] * v[c.d];
+          const w = F.prevGoal ? Math.max(-1, Math.min(1, ([g.x, g.y, g.z][k] - F.prevGoal[k]) / CTRL)) : 0;
+          f[k] = Math.max(-P.fmax, Math.min(P.fmax, P.kx * e[k] + P.bx * (w - vk)));
+        }
+        F.prevGoal = [g.x, g.y, g.z];
+        for (const r of F.J) tau[r] += V[H.J[r].d] * f[0] * 0.5 + V[nv + H.J[r].d] * f[1] + V[2 * nv + H.J[r].d] * f[2];
+        if (g.fz) for (const r of [...H.wrist, ...F.J]) tau[r] -= V[2 * nv + H.J[r].d] * g.fz;
+      }
+      this.muscles(H, tau);
+      for (let i = 0; i < H.mus.length; i++) ctrl[H.mus[i].a] = H.act[i];
+    }
+  }
+  solve() {                                                        // one step of every finger toward its goal
+    const { mj, model: m, kin } = this; mj.mj_kinematics(m, kin); mj.mj_comPos(m, kin);
+    const sx = kin.site_xpos.slice(), kq = kin.qpos;
+    for (const H of this.hands) for (const F of H.fingers) { F.low = this.lowest(F, kin); this.ik(H, F, sx, kq); }
+  }
+  // how far the finger's lowest point is below its site: pulp ellipsoid or bone capsule, whichever is lower
+  lowest(F, d) {
+    const S = this.model.geom_size, M = d.geom_xmat, X = d.geom_xpos, z = d.site_xpos[3 * F.site + 2], p = F.pad, c = F.cap;
+    const pad = X[3 * p + 2] - Math.hypot(S[3 * p] * M[9 * p + 6], S[3 * p + 1] * M[9 * p + 7], S[3 * p + 2] * M[9 * p + 8]);
+    const cap = X[3 * c + 2] - Math.abs(M[9 * c + 8]) * S[3 * c + 1] - S[3 * c];
+    return z - Math.min(pad, cap);
+  }
+  ik(H, F, sx, kq) {
+    const { mj, model: m, kin } = this, nv = m.nv, p = 3 * F.site, g = F.goal;
+    mj.mj_jacSite(m, kin, this.jac, null, F.site); const V = this.jac.GetView();
+    const e = [g.x - sx[p], g.y - sx[p + 1], g.z + F.low - sx[p + 2]], n = F.J.length;
+    const A = Array.from({ length: n }, () => new Float64Array(n + 1)), lam = this.par.lam, W = [0.3, 1, 1], pose = POSE[F.f];
+    for (let a = 0; a < n; a++) {
+      const Ja = H.J[F.J[a]];
+      for (let b = 0; b < n; b++) for (let k = 0; k < 3; k++) A[a][b] += W[k] * V[k * nv + Ja.d] * V[k * nv + H.J[F.J[b]].d];
+      for (let k = 0; k < 3; k++) A[a][n] += W[k] * V[k * nv + Ja.d] * e[k];
+      A[a][a] += lam; A[a][n] += lam * this.par.pull * (pose[a] - kq[Ja.q]);
+    }
+    for (let i = 0; i < n; i++) for (let r = i + 1; r < n; r++) { const u = A[r][i] / A[i][i]; for (let c = i; c <= n; c++) A[r][c] -= u * A[i][c]; }
+    for (let i = n - 1; i >= 0; i--) { for (let c = i + 1; c < n; c++) A[i][n] -= A[i][c] * A[c][n]; A[i][n] /= A[i][i]; }
+    for (let a = 0; a < n; a++) { const J = H.J[F.J[a]]; kq[J.q] = Math.max(J.lo, Math.min(J.hi, kq[J.q] + Math.max(-0.25, Math.min(0.25, A[a][n])))); }
+  }
+  muscles(H, tau) {
+    const { mj, data: d } = this, n = H.mus.length, nh = tau.length;
+    const len = d.actuator_length, vel = d.actuator_velocity, mom = d.actuator_moment, rn = d.moment_rownnz, ra = d.moment_rowadr, ci = d.moment_colind;
+    H.mus.forEach((mu, i) => {
+      const c = H.C[i]; c.fill(0); const a = mu.a;
+      const g = mj.mju_muscleGain(len[a], vel[a], mu.lr, mu.acc0, mu.g), b = mj.mju_muscleBias(len[a], mu.lr, mu.acc0, mu.b);
+      for (let k = ra[a]; k < ra[a] + rn[a]; k++) { const h = H.row[ci[k]]; if (h < 0) continue; c[h] = mom[k] * g; tau[h] -= mom[k] * b; }
+    });
+    let tr = 0; const Hm = H.H, f = H.f;
+    for (let i = 0; i < n; i++) {
+      const c = H.C[i]; let s = 0; for (let h = 0; h < nh; h++) s += c[h] * tau[h]; f[i] = s;
+      for (let j = i; j < n; j++) { const e = H.C[j]; let u = 0; for (let h = 0; h < nh; h++) u += c[h] * e[h]; Hm[i * n + j] = Hm[j * n + i] = u; }
+      tr += Hm[i * n + i];
+    }
+    for (let i = 0; i < n; i++) Hm[i * n + i] += 2e-4 * tr / n;
+    boxQP(Hm, f, H.act, n);
+  }
+  reset() { this.mj.mj_resetData(this.model, this.data); this.fresh = true; const q = this.data.qpos;
+    for (const H of this.hands) { const w = this.armAt(H, 0); H.act.fill(0); q[H.car[0].q] = w.x; q[H.car[1].q] = w.y; q[H.car[2].q] = H.lift ?? 0; H.wrist.forEach((r, i) => (q[H.J[r].q] = [0, 0, H.wristFlex ?? 0][i]));
+      for (const F of H.fingers) F.J.forEach((r, i) => (q[H.J[r].q] = POSE[F.f][i])); }
+    this.kin.qpos.set(q);
+    for (const H of this.hands) { const arm = this.armAt(H, 0); for (const F of H.fingers) { F.goal = this.tipAt(H, F, 0, arm); F.prevGoal = null; } }
+    for (let it = 0; it < 30; it++) { this.solve(); }                  // start already in the playing posture
+    q.set(this.kin.qpos); this.mj.mj_forward(this.model, this.data); this.steps = 0; }
+  // one physics step; the control runs every CTRL seconds
+  step() { if (this.steps % Math.round(CTRL / this.model.opt.timestep) === 0) this.control(this.data.time); this.mj.mj_step(this.model, this.data); this.steps++; }
+  get duration() { return this.notes.reduce((a, n) => Math.max(a, n.t + n.dur), 0) + 1; }
+  // compares what sounded with the score; also learns the corrections for the next run
+  review(strikes, learn = true, window = 0.12) {
+    const used = new Set(), rows = [];
+    for (const n of this.notes) {
+      let best = null;
+      for (const s of strikes) if (!used.has(s) && s.midi === n.midi && Math.abs(s.t - n.t) < window && (!best || Math.abs(s.t - n.t) < Math.abs(best.t - n.t))) best = s;
+      if (best) used.add(best);
+      rows.push({ n, s: best, dt: best ? best.t - n.t : null, r: best ? best.v / n.v : null });
+      if (learn) {
+        const c = this.fix.get(n.i) ?? { dt: 0, kv: 1 };
+        if (best) { c.dt += 0.7 * (best.t - n.t); c.kv = Math.max(0.5, Math.min(3.5, c.kv * Math.pow(n.v / best.v, 0.5))); } else c.kv = Math.min(3.5, c.kv * 1.25);
+        this.fix.set(n.i, c);
+      }
+    }
+    const hit = rows.filter((r) => r.s), extra = strikes.filter((s) => !used.has(s)), P = strikes.length ? hit.length / strikes.length : 0, R = hit.length / rows.length;
+    const rms = (f) => Math.sqrt(hit.reduce((a, r) => a + f(r) ** 2, 0) / Math.max(hit.length, 1));
+    return { notes: rows.length, hit: hit.length, extra: extra.length, f1: P + R ? 2 * P * R / (P + R) : 0, rmsMs: 1000 * rms((r) => r.dt), rmsDb: rms((r) => 20 * Math.log10(r.r)), rows, extras: extra };
+  }
+}
+
+// min 0.5 x'Hx - f'x, 0 <= x <= 1: projected Newton (Bertsekas 1982), as in ../main.js (boxQP)
+let L, G, D, X, I;
+function boxQP(H, f, x, n) {
+  if (!L || G.length < n) { L = new Float64Array(n * n); G = new Float64Array(n); D = new Float64Array(n); X = new Float64Array(n); I = new Int32Array(n); }
+  const obj = (v) => { let s = 0; for (let i = 0; i < n; i++) { let r = 0; for (let j = 0; j < n; j++) r += H[i * n + j] * v[j]; s += v[i] * (0.5 * r - f[i]); } return s; };
+  for (let it = 0; it < 40; it++) {
+    let nf = 0;
+    for (let i = 0; i < n; i++) {
+      let r = -f[i]; for (let j = 0; j < n; j++) r += H[i * n + j] * x[j]; G[i] = r;
+      if (!(x[i] <= 1e-12 && r > 0) && !(x[i] >= 1 - 1e-12 && r < 0)) I[nf++] = i;
+    }
+    if (!nf) break;
+    for (let a = 0; a < nf; a++) for (let b = 0; b <= a; b++) {
+      let s = H[I[a] * n + I[b]]; for (let k = 0; k < b; k++) s -= L[a * n + k] * L[b * n + k];
+      L[a * n + b] = a === b ? Math.sqrt(Math.max(s, 1e-18)) : s / L[b * n + b];
+    }
+    for (let a = 0; a < nf; a++) { let s = -G[I[a]]; for (let k = 0; k < a; k++) s -= L[a * n + k] * D[k]; D[a] = s / L[a * n + a]; }
+    for (let a = nf - 1; a >= 0; a--) { let s = D[a]; for (let k = a + 1; k < nf; k++) s -= L[k * n + a] * D[k]; D[a] = s / L[a * n + a]; }
+    const f0 = obj(x); let t = 1, delta = 0;
+    for (let ls = 0; ls < 30; ls++, t *= 0.5) {
+      X.set(x); let gd = 0;
+      for (let a = 0; a < nf; a++) { const i = I[a]; X[i] = Math.min(Math.max(x[i] + t * D[a], 0), 1); gd += G[i] * (X[i] - x[i]); }
+      if (obj(X) <= f0 + 1e-4 * gd) break;
+    }
+    for (let i = 0; i < n; i++) delta = Math.max(delta, Math.abs(X[i] - x[i]));
+    x.set(X); if (delta < 1e-7) break;
+  }
+}

@@ -1507,3 +1507,46 @@ senza sangue viene aiutato dagli altri finché possono.
   sforzo non si recupera.
 - `resetAll` (ogni ripartenza, anche nella regressione) azzera la fatica: le 128 posture delle dita, eseguite di fila,
   accumulavano 7 minuti di lavoro e 4 controlli del pugno fallivano.
+
+# Mani al pianoforte: studio di fattibilità (2026-12-25)
+
+Domanda dell'utente: due mani che suonano spartiti su una tastiera fisica, con il suono che nasce dalla fisica. Prova sul
+ramo `claude/project-thread-mu6kxm`, in `public/piano/` (pagina `/piano/`), senza toccare la pagina principale né
+`myohand_r.xml`: per questo la regressione non è stata rilanciata.
+
+- **Lavori esistenti.** RoboPianist (Zakka 2023, arXiv 2304.04150): mani robotiche in MuJoCo, F1 medio 0,79, un
+  addestramento per brano. MUSIC (aprile 2026, arXiv 2604.23886): due mani a muscoli derivate da MyoHand, F1 medio 0,94
+  su 15 brani, circa una settimana di GPU, suono solo acceso/spento; gli autori lasciano al futuro suono realistico e
+  dinamica. Lo spazio libero è lì.
+- **Modello** (`tools/compose_piano.py`, solo libreria standard → `duo.xml`, `keys.json`): 88 tasti a cerniera e due mani.
+  La sinistra è la destra a specchio (lunghezze dei tendini uguali entro 0,014 mm dopo 1 s). Il braccio è un carrello su
+  tre guide: spalla e gomito non ci sono. I polpastrelli deformabili sono ellissoidi rigidi con contatto morbido. Il
+  tendine terminale che si allenta (`applySlack`) non è riportato.
+- **Tasto e martelletto** (`action.js`). Corsa 10 mm, peso 52 g giù e 40 g su, attrito 6 g (US 8,865,989 B2). Il
+  martelletto va a 5 volte la velocità del tasto (Askenfelt e Jansson, KTH) e vola libero dallo scappamento: un tasto
+  premuto troppo piano non suona. **Stime:** massa vista al tasto 0,20 kg, bilico a 230 mm, corsa del martelletto 47 mm,
+  scappamento a 1,5 mm.
+- **Suono** (`sound.js`, nessun campione). Modi di una corda rigida con perdite (parametri Do2, Do4, Do7 di Bensa 2003,
+  tab. I) colpita da un feltro non lineare (Bank 2003, tab. 1). Verifiche: altezza esatta (Do7 −0,3 %), contatto al Do4
+  1,9–2,5 ms (circa 2 ms secondo KTH), suono più brillante se più forte. **Stime:** tensione 700 N, punto di battuta 0,12,
+  smorzatore, tavola armonica. Mancano corde triple, risonanza per simpatia e pedale.
+- **Controllo** (`player.js`). Spartito → percorso dei polpastrelli → cinematica inversa → coppie → attivazioni (lo stesso
+  QP esatto). Dopo ogni esecuzione si correggono anticipo e velocità di ogni nota. Nessuna rete neurale.
+- **Cosa ha contato.** Tenere conto del punto più basso del dito, non del centro del polpastrello; lasciare i tasti prima
+  di spostare il braccio; una molla sul polpastrello al posto di quella rigida sui giunti, che saturava i muscoli
+  (F1 0,81 → 0,96 sulle prime 34 note).
+
+| Prova (`tests/piano_probe.mjs`) | Note giuste | Di troppo | Tempo (rms) | Intensità (rms) |
+|---|---|---|---|---|
+| Inno alla gioia, due mani, 78 note (terza esecuzione) | 78 | 2 | 20 ms | 1,8 dB |
+| Cinque dita a due mani, 4 note/s (prima esecuzione) | 50 su 50 | 0 | 35 ms | 2,9 dB |
+| Cinque dita a due mani, 8 note/s (prima esecuzione) | 48 su 50 | 0 | 31 ms | 4,0 dB |
+| Per Elisa, inizio, 26 note a 4 al secondo (migliore di 5) | 23 | 17 | 43 ms | 4,4 dB |
+
+- **Dinamica.** Martelletto da 0,4 a 2,3 m/s; il fortissimo umano arriva a 4–5 m/s. Il dito parte appoggiato al tasto e
+  braccio e polso non danno slancio.
+- **Le correzioni non convergono sempre:** migliorano il tempo, ma una nota può perdersi o aggiungersi da una esecuzione
+  all'altra. Si tiene la migliore.
+- **Limiti.** Per Elisa non è suonata bene: tasti neri, salti e diteggiatura passano da un percorso troppo semplice. Il
+  mignolo apre solo 15°. Niente passaggio del pollice, diteggiatura a mano, niente MIDI.
+- **Costo.** Circa 1× il tempo reale in Node nel cloud: la pagina calcola prima il brano, poi lo suona.

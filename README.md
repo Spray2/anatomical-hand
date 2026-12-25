@@ -51,6 +51,7 @@ endurance test) and the injury list. The webcam needs `localhost`/`127.0.0.1` or
 | Path | Contents |
 |---|---|
 | `public/` | the page: `index.html`, `main.js` (simulation, controller, injuries, drawing), `blood.js`, `fatigue.js`, `twin.js` + `hand-worker.js` (webcam), `regress.js` |
+| `public/piano/` | feasibility study, `/piano/`: two hands play a physical keyboard; model from `tools/compose_piano.py`, checked with `node tests/piano_probe.mjs` |
 | `public/model/` | the composed model `myohand_r.xml`, its meshes, `vessels.json`, the skin (`skin.json` + `skin.bin`) |
 | `public/vendor/` | MuJoCo WebAssembly build, MediaPipe models |
 | `tools/` | model composition (`compose_hand.py`, `compose_vessels.py`), path fits, skin pipeline, probes, `serve.py` |
