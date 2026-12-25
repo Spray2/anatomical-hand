@@ -137,10 +137,15 @@ EXT_STOP = [(r"^mcp\d_flexion", -30)]
 # thumb MP: MyoHand stops its flexion at 45 deg; normal active MP flexion is 50-60 deg on average (30-90 between
 # people; clinical norms, e.g. Hume et al. 1990). Flexion is negative in MyoHand: the lower limit goes to -60 deg
 THUMB_FLEX_STOP = [(r"^mp_flexion", -60)]
+# wrist deviation, + = toward the thumb: MyoHand gives -10..25 deg, i.e. 25 toward the thumb and 10 toward the little
+# finger, the reverse of a real wrist. Normal values (AAOS): radial 20, ulnar 30. Only the range changes, not the axis
+WRIST_DEV_RANGE = ("deviation_r", -30, 20)
 for jt in spec.joints:
     for pat, deg in EXT_STOP + THUMB_FLEX_STOP:
         if re.match(pat, jt.name):
             jt.range = [np.radians(deg), jt.range[1]]; break
+    if jt.name == WRIST_DEV_RANGE[0]:
+        jt.range = np.radians(WRIST_DEV_RANGE[1:])
 passive_set = {}
 for jt in spec.joints:
     for pat, k, rest in PASSIVE:
