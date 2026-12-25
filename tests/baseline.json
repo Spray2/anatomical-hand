@@ -490,20 +490,57 @@
     "injured": [],
     "top": [
      [
-      "vp_pip2",
-      0.523
+      "br_2proxph_r",
+      0.713
      ],
      [
       "radius",
-      0.481
+      0.479
      ],
      [
-      "pulp2",
-      0.311
+      "br_3proxph_r",
+      0.474
      ]
     ],
     "near": [],
-    "msg": "martello di 0,60 kg a 4,0 m/s (4,8 J): nessuna lesione",
+    "msg": "martello di 0,60 kg a 3,0 m/s (2,7 J): nessuna lesione (la pi\u00f9 vicina: pelle \u00b7 falange prossimale, indice al 71% della soglia)",
+    "nan": false
+   },
+   "hammer5kg": {
+    "injured": [
+     "2proxph_r",
+     "3proxph_r",
+     "br_2proxph_r",
+     "br_3proxph_r",
+     "br_4proxph_r",
+     "distph2_r",
+     "distph3_r",
+     "pulp2",
+     "pulp3",
+     "radius",
+     "vp_pip2",
+     "vp_pip3"
+    ],
+    "top": [
+     [
+      "br_3proxph_r",
+      6.78
+     ],
+     [
+      "3proxph_r",
+      4.068
+     ],
+     [
+      "pulp3",
+      3.631
+     ]
+    ],
+    "near": [
+     "4proxph_r",
+     "pulp4",
+     "pulp5"
+    ],
+    "msg": "martello di 5,00 kg a 4,0 m/s (40,0 J): radio distale (polso), livido \u00b7 falange prossimale, indice, falange prossimale \u00b7 indice, falange distale \u00b7 indice, placca volare ifp \u00b7 indice (stima), polpastrello \u00b7 indice, livido \u00b7 falange prossimale, medio, falange prossimale \u00b7 medio, falange distale \u00b7 medio, placca volare ifp \u00b7 medio (stima), polpastrello \u00b7 medio, livido \u00b7 falange prossimale, anulare",
     "nan": false
    },
    "ball": {
@@ -529,6 +566,35 @@
      "distph2_r"
     ],
     "msg": "pallone da 0,6 kg a 8 m/s (29 km/h): placca volare mcf \u00b7 indice (stima), polpastrello \u00b7 indice",
+    "nan": false
+   },
+   "hammer9ms": {
+    "injured": [
+     "2proxph_r",
+     "br_2proxph_r",
+     "br_midph2_r",
+     "pulp2",
+     "vp_pip2"
+    ],
+    "top": [
+     [
+      "br_2proxph_r",
+      6.195
+     ],
+     [
+      "br_midph2_r",
+      1.931
+     ],
+     [
+      "2proxph_r",
+      1.747
+     ]
+    ],
+    "near": [
+     "br_3proxph_r",
+     "distph2_r"
+    ],
+    "msg": "martello di 0,60 kg a 9,0 m/s (24,3 J): pelle spaccata \u00b7 falange prossimale, indice, livido \u00b7 falange media, indice, falange prossimale \u00b7 indice, placca volare ifp \u00b7 indice (stima), polpastrello \u00b7 indice",
     "nan": false
    }
   },

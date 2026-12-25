@@ -229,6 +229,16 @@ export class Blood {
   // instantaneous deficit, as before, counted every diastole as missed flow and never the systole as surplus: the
   // relaxed hand built up a debt of ~2, dilated by 21 % and drifted to 113 % of its flow (review). Flow above rest
   // repays the debt at REPAY per unit, and it also fades with a 100 s time constant
+  // volume bed bd would settle at with nothing pressing on it: node pressure between its arteries and its vein (with
+  // gravity), through the same bed law. For drawing the skin around a pressed patch; does not touch the solution
+  freeVolume(bd) {
+    let g = 0, s = 0; const z = this.pos[3 * bd.node + 2];
+    for (const k of [...bd.inLinks, bd.outLink]) {
+      const L = this.links[k], o = L.a === bd.node ? L.b : L.a, G = L.type === 'arteriole' ? L.G0 * this.vasodil(bd.k) : L.G0;
+      g += G; s += G * (this.p[o] + RHO_G * (this.pos[3 * o + 2] - z));
+    }
+    return bedVol(bd.C, s / g);
+  }
   vasodil(k) { const d = this.beds[k].debt; return 1 + Math.min(8, d / 10); }
   step(dt) {
     if (!(dt > 0)) return;                                    // dt = 0 made every pressure NaN (review)
@@ -278,13 +288,20 @@ export class Blood {
     this.wounds.push(w); this.leak[i] = G; L.f = 1;
     return w;
   }
+  // split skin over bed k: a leak from the small veins under it (the bed's vein node; veins run on the back of the hand).
+  // ESTIMATE: sized to start at about 2 ml/min at a venous pressure of 8 mmHg, so raising the hand slows it
+  split(k, label) {
+    const i = this.beds[k].vein, G = 2 / 60 / (8 * tube.a(8) ** 2), w = { node: i, edge: -1, G, t: 0, label, clot: 1, spasm: 1 };
+    if (!this.leak[i]) this.leak[i] = G;
+    this.wounds.push(w); return w;
+  }
   // traumatic vasospasm: the lumen narrows to 15-20 % for 10-20 min (rabbit ear artery, Wadström 1990); here to 25 %
   // with a 30 s time constant (the onset time is not given). Clotting: Ivy bleeding time 5 min (2.5-7.5) for a small
   // cut (Zeigler 1990), here a 150 s time constant, 40 s under firm pressure. Bleeding rates of human digital arteries
   // were not found in the literature: the initial flow comes from the network itself.
   woundState(w, dt) {
     w.t += dt;
-    w.spasm = 1 - 0.75 * (1 - Math.exp(-w.t / 30));
+    w.spasm = w.edge < 0 ? 1 : 1 - 0.75 * (1 - Math.exp(-w.t / 30));
     const tau = this.leakP[w.node] > 60 ? 40 : 150;
     w.clot *= Math.exp(-dt / tau);
     this.leak[w.node] = w.G * w.spasm ** 4 * w.clot;

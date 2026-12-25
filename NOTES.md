@@ -170,7 +170,7 @@ annulla le lesioni e riporta tutto all'inizio.
 ## Soglie
 | Tessuto | Soglia | Fonte |
 |---|---|---|
-| Radio distale, caduta sulla mano tesa | 2,27 kN | Chiu & Robinovitch 1998, J Biomech (dati raccolti da Frykman, Spadaro, Myers: 2,27 ± 0,88 kN); Burkhart 2012: 2,14 kN dinamico |
+| Radio distale, caduta sulla mano tesa | 2,27 kN (dal 25/12 dipende dalla direzione, vedi in fondo) | Chiu & Robinovitch 1998, J Biomech (dati raccolti da Frykman, Spadaro, Myers: 2,27 ± 0,88 kN); Burkhart 2012: 2,14 kN dinamico |
 | Metacarpo, flessione a tre punti | 800 N | media di due serie su cadavere: 442 ± 328 N (AAHS 2020, età 19–49) e 1152 ± 521 N (Pianta 2013) |
 | Falangi, schiacciamento | 500 N | Hohendorff 2012, Injury: 500 N di chiusura danno fratture (2013: media 1485 N, minimo 467 N) |
 | Polpastrello, contusione | 300 N | Hohendorff 2012: a 300 N contusione cutanea e lesioni superficiali |
@@ -1507,3 +1507,156 @@ senza sangue viene aiutato dagli altri finché possono.
   sforzo non si recupera.
 - `resetAll` (ogni ripartenza, anche nella regressione) azzera la fatica: le 128 posture delle dita, eseguite di fila,
   accumulavano 7 minuti di lavoro e 4 controlli del pugno fallivano.
+
+# Traumi più realistici (2026-12-25)
+
+Tre punti aperti della roadmap: soglia del radio secondo la direzione, martello fino a 5 kg con i carichi dell'ultimo
+colpo, lividi dove l'oggetto colpisce. Cambiano solo `main.js`, `index.html` e `regress.js`: il modello è lo stesso.
+
+## Soglia del radio secondo la direzione
+- Troy & Grabiner 2007 (J Biomech 40:1670, elementi finiti su un radio): 2752 N con il carico lungo l'asse, 1448 N con
+  il carico [−0,139; 0,356; −0,924] (mediale, dorsale, assiale), cioè a 22,5° dall'asse. Prima la soglia era fissa a
+  2270 N (Chiu & Robinovitch 1998).
+- L'angolo è quello tra la forza che il radio riceve dal carpo e l'asse della capsula dell'osso (a 2,2° dalla linea
+  gomito–semilunare). Forza e angolo sono mediati sugli stessi 4 ms.
+- **Stime:** l'articolo calcola solo due direzioni. Il tratto lineare in mezzo, il valore costante oltre i 22,5° e lo
+  stesso calo su tutti i lati (il carico dell'articolo è dorsale e laterale) sono scelte nostre.
+- La forza comprende la compressione dei muscoli, che è quasi assiale (pugno: 875 N a 6°): i muscoli contratti
+  raddrizzano il carico sull'osso, e una mano rilassata lo riceve più inclinato.
+- Il picco mostrato è l'istante più vicino alla soglia, non quello di forza massima, con la soglia e l'angolo di
+  quell'istante.
+
+| Caduta | Radio | Angolo | Soglia | Esito |
+|---|---|---|---|---|
+| 10 cm, 3 kg in più | 0,97 kN | 20° | 1,59 kN | nessuna lesione, 61% (prima 44%) |
+| 20 cm, 3 kg | 1,03 kN | 21° | 1,54 kN | nessuna lesione; falange prossimale del pollice all'84% |
+| 33 cm, 3 kg | 1,01 kN | 20° | 1,61 kN | falange prossimale del pollice |
+| 20 cm, 10 kg | 2,59 kN | 5° | 2,48 kN | radio, 104% (prima 119%): al limite |
+| 33 cm, 20 kg | 6,75 kN | 2° | 2,62 kN | radio, falange prossimale del pollice, polpastrello del mignolo |
+
+## Martello fino a 5 kg
+- Sopra 0,6 kg cresce anche la testa, con la stessa forma e la stessa densità: a 5 kg la faccia è di 6,5 cm e la testa
+  lunga 22 cm. Sotto 0,6 kg non cambia nulla. Il manico resta uguale. L'inerzia scala come massa × lunghezza².
+- MuJoCo tiene i volumi di ingombro dei corpi in tabelle fisse (`geom_rbound`, `geom_aabb`, `bvh_aabb`): vanno
+  aggiornate insieme alla misura.
+
+| Colpo | Forza sulla mano | Esito |
+|---|---|---|
+| 0,6 kg, 4 m/s | 202 N | nessuna lesione |
+| 0,6 kg, 6 m/s | 404 N | placca volare IFP dell'indice; livido all'81% |
+| 0,6 kg, 9 m/s | 1,9 kN | livido e frattura della falange prossimale dell'indice, placca volare, polpastrello |
+| 1,5 kg, 4 m/s | 740 N | lividi su indice e medio, due placche volari, polpastrello del medio |
+| 5 kg, 1 m/s | 1,5 kN | lividi su indice e medio, falange prossimale e placca volare del medio |
+| 5 kg, 4 m/s | 3,4 kN | 12–13 lesioni, radio compreso (livido della falange media al limite) |
+| 5 kg, 12 m/s (360 J) | 10,2 kN | 24 lesioni; nessun valore non finito |
+
+- La faccia larga prende indice e medio insieme, e il medio, più alto, riceve spesso il colpo peggiore.
+
+## Lividi nel punto colpito
+- Per ogni falange prossimale e media e per i metacarpi si misura la sola forza del martello o del pallone (non del
+  tavolo). Soglia 300 N: quella della contusione da schiacciamento del dito (Hohendorff 2012), già usata per i
+  polpastrelli. Sui metacarpi è una **stima**: per il dorso della mano ho trovato solo soglie del dolore (DGUV FP430:
+  250–320 N), non del livido. Desmoulin 2007 dà 3,2 J sugli arti, ma senza l'area di contatto.
+- Il livido sta nel punto di contatto al picco del colpo, riportato sulla pelle: pieno entro 5 mm, sfumato fino a
+  8 mm (l'emoglobina di una raccolta di 10 mm si allarga da 5 a 8 mm nelle prime ore, Stam 2010). Appare subito.
+- Con la pelle nascosta si tinge tutta la capsula di quell'osso. Colore e bordi rivisti lo stesso giorno, vedi sotto.
+
+## Carichi dell'ultimo colpo
+- In cima alla scheda "Lesioni": descrizione del colpo, forza massima sulla mano e i cinque tessuti più vicini alla
+  soglia, con la percentuale. La lista sotto tiene i massimi da "Guarisci" in poi.
+
+## Cosa non è stato fatto
+- Il colore del livido non cambia nel tempo, e un livido non ha effetti sul movimento.
+- La caduta ha sempre l'avambraccio a 50°: per esplorare la direzione servirebbe un comando per l'inclinazione.
+- Le forze dei colpi dipendono dalla rigidezza dei contatti (0,005 s), che non è tarata sulle mazze pesanti.
+
+## Regressione
+- Metà pagina eseguita in Chromium su Linux, prima e dopo la modifica: 71 controlli superati e nessun FAIL in entrambi i
+  casi; caduta, martello da 0,6 kg e pallone danno le stesse lesioni. L'unico CHANGED è lo scenario nuovo
+  `hammer5kg` (5 kg a 4 m/s), aggiunto a mano in `baseline.json`; gli altri valori di riferimento sono quelli di prima.
+- Metà Python non ripetuta: il modello non è cambiato (20 controlli superati lo stesso giorno, prima della modifica).
+
+# Colore della pelle: contatto, sangue e lividi (2026-12-25)
+
+L'utente, con l'opacità della pelle al 100%: "le punte delle dita diventano subito bianche come toccano una superficie",
+e in generale colori di pelle e lividi gestiti male. Riprodotto anche su `main`. Le cause erano tre, tutte nel disegno:
+- il circuito ha un solo volume di sangue per zona, e la pelle prendeva quel colore su tutta la zona. Un polpastrello
+  appoggiato (14–25% del sangue) diventava chiaro anche sul dorso, con un bordo netto verso la falange media;
+- il colore "senza sangue" era quasi bianco (f2e4da). La pelle senza sangue resta giallastra, per melanina e derma;
+- congestione, cianosi e lividi erano mescole verso viola accesi, e la contusione tingeva tutto il polpastrello.
+
+**Ora** (`main.js`, più `freeVolume` in `blood.js`; circuito e fisica non cambiano):
+- **Colore come assorbimento** (Beer–Lambert): colore a riposo × exp(−k (v − 1)), con v il sangue rispetto al riposo. k
+  viene dalla differenza tra il tono a riposo (CIELAB 73,5; 17; 21) e lo stesso senza sangue (77,5; 8; 21). Il sangue
+  che ristagna assorbe di più nel rosso e la pelle vira al grigio-malva.
+- **Pallore solo dove si preme.** Una maschera per vertice segna l'area di contatto (la stessa usata per la pressione,
+  Delhaye 2014). Il resto della zona tiene il volume che il letto avrebbe senza pressione, con la sua costante di
+  tempo. Al rilascio la chiazza resta finché il letto non si è riempito.
+- **Zone sfumate** su circa 5 mm invece di bordi netti.
+- **Lividi** come sangue fuori dai vasi: assorbimento in più, rosso-violaceo (CIELAB 45; 24; 6), bordo irregolare.
+  Premere non li sbianca. Anche la contusione del polpastrello sta nel punto di contatto.
+- Con la pelle opaca i polpastrelli deformabili non si disegnano: schiacciati, uscivano dalla pelle come macchie di un
+  altro colore.
+
+**Stime:** il colore senza sangue, l'assorbimento in più del sangue venoso e il colore del livido. Per la mano non ho
+trovato valori misurati; lo studio su 21 lividi del Tohoku J Exp Med 220:171 dà solo i tempi (minimo di luminosità del livido a circa 39 ore, giallo a
+circa 5 giorni).
+
+**Costo:** la sincronizzazione del disegno passa da 0,9 a 2,5 ms a fotogramma (Chromium nel cloud, senza scheda grafica).
+
+**Non fatto:** l'unghia (sbianca in punta e arrossa al centro quando si preme, come negli studi di Mascaro sulle immagini dell'unghia), il colore del livido nel
+tempo, il gonfiore. La regressione non controlla i colori: giudicati su immagini.
+
+# Danni della martellata sulla pelle (2026-12-25)
+
+L'utente: "come è possibile che la martellata non genera danni sulla pelle?". Era una lacuna: l'unico danno della pelle
+era il livido a 300 N, e il colpo predefinito (0,6 kg a 4 m/s) dà circa 135 N al dito. Le ferite aperte da impatto non
+esistevano: sanguinava solo "Taglia".
+
+**Ora** la pelle sopra ogni osso colpito dal martello ha un danno a gradi, dalla forza massima (media su 4 ms):
+
+| | arrossamento | livido | escoriazione | pelle spaccata |
+|---|---|---|---|---|
+| dito | 78 N | 141 N | 300 N | 500 N |
+| dorso della mano | 140 N | 249 N | 500 N | 1000 N |
+
+- **Dorso, livido 249 N**: 25° percentile su volontari, cubo da 14 mm (Behrens 2023, J Biomech 151:111517). Gli altri tre
+  valori del dorso sono stime.
+- **Dito, 78 N**: primo sanguinamento sottocutaneo in un dito a elementi finiti (Results in Engineering 2025,
+  S2590123025013842; per gli autori è prudente). Lo stesso studio dà 285 N per la lacerazione.
+- **Dito, 300 e 500 N**: dita di cadavere schiacciate da un finestrino (Hohendorff 2012): a 300 N 16 su 20 lesionate, due
+  con lesione superficiale della pelle; a 500 N anche schiacciamenti aperti e fratture.
+- **Dito, livido 141 N: stima.** È il 25° percentile di una log-logistica che vale 80% a 300 N, con la forma 3,29 misurata
+  da Behrens con il cuneo. Con la forma del cubo (10,3) verrebbe circa 236 N.
+- **Sanguinamento: stima.** La spaccatura apre una perdita sulla vena della zona, dimensionata a circa 2 ml/min a 8 mmHg.
+  Nel modello parte da 2,7 ml/min dopo il colpo (picco breve più alto durante l'urto), poi cala con il coagulo; alzare
+  la mano la riduce. "Guarisci" la chiude. Non è tagliata nessuna arteria.
+- Le misure disegnate (spaccatura 14 x 3 mm, larghezza del livido) sono scelte grafiche.
+- Il pallone non dà più lividi: le soglie valgono per facce dure e piccole, e un corpo convesso da 40 mm richiede circa
+  2,5 volte la forza (Behrens 2023).
+
+**Velocità predefinita del martello: da 4 a 5 m/s.** A 4 m/s il dito, non appoggiato, cede e riceve
+132–143 N a seconda dello stato di partenza: proprio sulla soglia del livido, quasi sempre solo arrossamento. Le soglie non sono state adattate per far comparire il livido.
+
+| martello | forza sull'indice | pelle |
+|---|---|---|
+| 0,6 kg a 2 m/s | 71 N | niente |
+| 0,6 kg a 4 m/s | 132–143 N | arrossamento, al limite del livido |
+| 0,6 kg a 5 m/s | 184 N | livido |
+| 0,6 kg a 7 m/s | 349 N | livido ed escoriazione |
+| 0,6 kg a 9 m/s | 872 N | spaccata, sanguina |
+
+Con la pelle al 100% di opacità gli anelli arancioni delle placche volari rotte non si disegnano più; la lesione resta
+nell'elenco. "Ultimo colpo" mostra al massimo due righe di pelle.
+
+**Colpi ripetuti.** Dopo un colpo leggero, quello da 5 kg poteva ferire anche il pollice. La massa e la misura della testa
+cambiavano solo al momento del colpo, quindi durante la preparazione sul tavolo c'era ancora il martello precedente. Ora
+cambiano all'inizio: tre colpi da 5 kg, con colpi leggeri in mezzo, danno le stesse 12 lesioni.
+
+**Non fatto:** il livido non cambia nel tempo e non gonfia; niente avulsioni né ematoma sotto l'unghia. Il martello dopo
+l'urto è libero: come primo colpo a pagina appena aperta, quello da 5 kg può ancora rimbalzare sul pollice.
+
+**Regressione** (metà pagina, Chromium su Linux), primo giro: 71 superati, nessun FAIL, 2 CHANGED spiegati. Il colpo da 0,6 kg a
+4 m/s dava il livido al 101% della soglia, quindi un esito fragile: lo scenario `hammer` ora usa 3 m/s (100 N, nessuna
+lesione). È nuovo `hammer9ms` (9 m/s, pelle spaccata). I valori di riferimento di questi due sono aggiornati a mano,
+e la metà pagina è stata ripetuta per intero sulla versione finale: 73 superati, nessun FAIL. Metà Python non ripetuta: il modello non è cambiato.
