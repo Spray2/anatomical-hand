@@ -128,7 +128,7 @@
     <div class="row"><label for="fall-h" title="Altezza della mano sopra il tavolo quando il braccio viene lasciato cadere">Caduta da</label><input id="fall-h" type="range" min="2" max="35" value="10"><output id="fall-h-v">10 cm</output></div>
     <div class="row"><label for="fall-m" title="Massa che grava sul braccio oltre ad avambraccio e mano (quota del peso corporeo)">Massa sul braccio</label><input id="fall-m" type="range" min="0" max="30" value="3"><output id="fall-m-v">3 kg</output></div>
     <div class="row"><label for="ham-v" title="Velocità della testa al momento del colpo (caduta libera da 1 m = 4,4 m/s; un colpo vibrato 5-10 m/s)">Colpo a</label><input id="ham-v" type="range" min="1" max="12" value="4"><output id="ham-v-v">4 m/s</output></div>
-    <div class="row"><label for="ham-m">Peso martello</label><input id="ham-m" type="range" min="2" max="15" value="6"><output id="ham-m-v">0,6 kg</output></div>
+    <div class="row"><label for="ham-m" title="Sopra 0,6 kg cresce anche la testa: a 5 kg è una mazza con la faccia di 6,5 cm">Peso martello</label><input id="ham-m" type="range" min="2" max="50" value="6"><output id="ham-m-v">0,6 kg</output></div>
     <div class="row"><label for="ball-v">Pallone a</label><input id="ball-v" type="range" min="2" max="25" value="8"><output id="ball-v-v">8 m/s</output></div>
     <div class="grid"><button id="heal" title="Annulla tutte le lesioni">Guarisci</button></div>
     <p class="note" id="trauma-msg"></p>
@@ -184,9 +184,10 @@
   <details id="injuries" class="card" open>
     <summary>Lesioni <span class="sum" id="sum-inj">· nessuna</span></summary>
     <div class="body">
+      <div id="lastblow" hidden></div>
       <div id="injlist"></div>
       <p class="note">Carico massimo raggiunto da ogni tessuto rispetto alla sua soglia di rottura (dalla letteratura).
-        Le soglie e le conseguenze sono descritte in NOTES.md.</p>
+        Le soglie e le conseguenze sono descritte in NOTES.md. La soglia del radio scende se il carico è inclinato rispetto all'osso.</p>
     </div>
   </details>
   <details id="muscles" class="card" open>
@@ -205,6 +206,6 @@
 <div id="tip"></div>
 <div id="status">caricamento…</div>
 <div id="credits">Modello: <a href="https://github.com/MyoHub/myo_sim" target="_blank" rel="noopener">MyoSim / MyoHand</a> (Apache-2.0), derivato da <a href="https://simtk.org/projects/upexdyn/" target="_blank" rel="noopener">MoBL-ARMS</a> (Holzbaur et al. 2005, accordo d'uso SimTK) e <a href="https://simtk.org/projects/hand_muscle" target="_blank" rel="noopener">2nd-Hand</a> · fisica: <a href="https://github.com/google-deepmind/mujoco" target="_blank" rel="noopener">MuJoCo</a> (Apache-2.0)</div>
-<script type="module" src="./main.js?v=81"></script>
+<script type="module" src="./main.js?v=82"></script>
 </body>
 </html>

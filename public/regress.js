@@ -6,7 +6,7 @@
 //            (1.5 s of fist first); a posture is missed when any of its 4 joints ends more than 15 deg off
 //  gestures  the 7 gestures from rest, 2 s each: mean / max joint error, and the activation solve (KKT, iterations)
 //  dumbbell  the lift sequence with 1-4 kg
-//  trauma    fall, hammer, ball: the message, the injured structures, NaN
+//  trauma    fall, hammer (0.6 and 5 kg), ball: the message, the injured structures, NaN
 //  errors    uncaught errors and console.error calls during the run
 const yieldNow = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
 const D = Math.PI / 180;
@@ -74,12 +74,14 @@ export async function run({ report = null } = {}) {
     a.setObjectMass(a.ids.objMass0);             // resetAll keeps the mass, and a 4 kg dumbbell on the table changes the fall
     // ---- trauma
     res.trauma = {};
-    for (const kind of ['fall', 'hammer', 'ball']) {
-      say(`trauma ${kind}`);
-      a.healAll(); a.resetAll(); a.startTrauma(kind);
+    for (const key of ['fall', 'hammer', 'hammer5kg', 'ball']) {
+      const kind = key.replace('5kg', ''), kg0 = a.st.hammerMass;
+      say(`trauma ${key}`);
+      a.healAll(); a.resetAll(); if (key === 'hammer5kg') a.st.hammerMass = 5; a.startTrauma(kind);
       let n = 0; while ((a.st.trauma || a.st.after) && n < 60) { a.run(0.25); n++; }
       const inj = a.INJ();
-      res.trauma[kind] = { injured: inj.filter((x) => x.injured).map((x) => x.id).sort(),
+      a.st.hammerMass = kg0;
+      res.trauma[key] = { injured: inj.filter((x) => x.injured).map((x) => x.id).sort(),
                            top: inj.filter((x) => x.peak > 0).sort((p, q) => q.peak / q.limit - p.peak / p.limit).slice(0, 3)
                              .map((x) => [x.id, +(x.peak / x.limit).toFixed(3)]),
                            near: inj.filter((x) => !x.injured && x.peak > 0.8 * x.limit).map((x) => x.id).sort(),

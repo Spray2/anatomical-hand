@@ -170,7 +170,7 @@ annulla le lesioni e riporta tutto all'inizio.
 ## Soglie
 | Tessuto | Soglia | Fonte |
 |---|---|---|
-| Radio distale, caduta sulla mano tesa | 2,27 kN | Chiu & Robinovitch 1998, J Biomech (dati raccolti da Frykman, Spadaro, Myers: 2,27 ± 0,88 kN); Burkhart 2012: 2,14 kN dinamico |
+| Radio distale, caduta sulla mano tesa | 2,27 kN (dal 25/12 dipende dalla direzione, vedi in fondo) | Chiu & Robinovitch 1998, J Biomech (dati raccolti da Frykman, Spadaro, Myers: 2,27 ± 0,88 kN); Burkhart 2012: 2,14 kN dinamico |
 | Metacarpo, flessione a tre punti | 800 N | media di due serie su cadavere: 442 ± 328 N (AAHS 2020, età 19–49) e 1152 ± 521 N (Pianta 2013) |
 | Falangi, schiacciamento | 500 N | Hohendorff 2012, Injury: 500 N di chiusura danno fratture (2013: media 1485 N, minimo 467 N) |
 | Polpastrello, contusione | 300 N | Hohendorff 2012: a 300 N contusione cutanea e lesioni superficiali |
@@ -1507,3 +1507,71 @@ senza sangue viene aiutato dagli altri finché possono.
   sforzo non si recupera.
 - `resetAll` (ogni ripartenza, anche nella regressione) azzera la fatica: le 128 posture delle dita, eseguite di fila,
   accumulavano 7 minuti di lavoro e 4 controlli del pugno fallivano.
+
+# Traumi più realistici (2026-12-25)
+
+Tre punti aperti della roadmap: soglia del radio secondo la direzione, martello fino a 5 kg con i carichi dell'ultimo
+colpo, lividi dove l'oggetto colpisce. Cambiano solo `main.js`, `index.html` e `regress.js`: il modello è lo stesso.
+
+## Soglia del radio secondo la direzione
+- Troy & Grabiner 2007 (J Biomech 40:1670, elementi finiti su un radio): 2752 N con il carico lungo l'asse, 1448 N con
+  il carico [−0,139; 0,356; −0,924] (mediale, dorsale, assiale), cioè a 22,5° dall'asse. Prima la soglia era fissa a
+  2270 N (Chiu & Robinovitch 1998).
+- L'angolo è quello tra la forza che il radio riceve dal carpo e l'asse della capsula dell'osso (a 2,2° dalla linea
+  gomito–semilunare). Forza e angolo sono mediati sugli stessi 4 ms.
+- **Stime:** l'articolo calcola solo due direzioni. Il tratto lineare in mezzo, il valore costante oltre i 22,5° e lo
+  stesso calo su tutti i lati (il carico dell'articolo è dorsale e laterale) sono scelte nostre.
+- La forza comprende la compressione dei muscoli, che è quasi assiale (pugno: 875 N a 6°): i muscoli contratti
+  raddrizzano il carico sull'osso, e una mano rilassata lo riceve più inclinato.
+- Il picco mostrato è l'istante più vicino alla soglia, non quello di forza massima, con la soglia e l'angolo di
+  quell'istante.
+
+| Caduta | Radio | Angolo | Soglia | Esito |
+|---|---|---|---|---|
+| 10 cm, 3 kg in più | 0,97 kN | 20° | 1,59 kN | nessuna lesione, 61% (prima 44%) |
+| 20 cm, 3 kg | 1,03 kN | 21° | 1,54 kN | nessuna lesione; falange prossimale del pollice all'84% |
+| 33 cm, 3 kg | 1,01 kN | 20° | 1,61 kN | falange prossimale del pollice |
+| 20 cm, 10 kg | 2,59 kN | 5° | 2,48 kN | radio, 104% (prima 119%): al limite |
+| 33 cm, 20 kg | 6,75 kN | 2° | 2,62 kN | radio, falange prossimale del pollice, polpastrello del mignolo |
+
+## Martello fino a 5 kg
+- Sopra 0,6 kg cresce anche la testa, con la stessa forma e la stessa densità: a 5 kg la faccia è di 6,5 cm e la testa
+  lunga 22 cm. Sotto 0,6 kg non cambia nulla. Il manico resta uguale. L'inerzia scala come massa × lunghezza².
+- MuJoCo tiene i volumi di ingombro dei corpi in tabelle fisse (`geom_rbound`, `geom_aabb`, `bvh_aabb`): vanno
+  aggiornate insieme alla misura.
+
+| Colpo | Forza sulla mano | Esito |
+|---|---|---|
+| 0,6 kg, 4 m/s | 202 N | nessuna lesione |
+| 0,6 kg, 6 m/s | 404 N | placca volare IFP dell'indice; livido all'81% |
+| 0,6 kg, 9 m/s | 1,9 kN | livido e frattura della falange prossimale dell'indice, placca volare, polpastrello |
+| 1,5 kg, 4 m/s | 740 N | lividi su indice e medio, due placche volari, polpastrello del medio |
+| 5 kg, 1 m/s | 1,5 kN | lividi su indice e medio, falange prossimale e placca volare del medio |
+| 5 kg, 4 m/s | 3,4 kN | 12–13 lesioni, radio compreso (livido della falange media al limite) |
+| 5 kg, 12 m/s (360 J) | 10,2 kN | 24 lesioni; nessun valore non finito |
+
+- La faccia larga prende indice e medio insieme, e il medio, più alto, riceve spesso il colpo peggiore.
+
+## Lividi nel punto colpito
+- Per ogni falange prossimale e media e per i metacarpi si misura la sola forza del martello o del pallone (non del
+  tavolo). Soglia 300 N: quella della contusione da schiacciamento del dito (Hohendorff 2012), già usata per i
+  polpastrelli. Sui metacarpi è una **stima**: per il dorso della mano ho trovato solo soglie del dolore (DGUV FP430:
+  250–320 N), non del livido. Desmoulin 2007 dà 3,2 J sugli arti, ma senza l'area di contatto.
+- Il livido sta nel punto di contatto al picco del colpo, riportato sulla pelle: pieno entro 5 mm, sfumato fino a
+  8 mm (l'emoglobina di una raccolta di 10 mm si allarga da 5 a 8 mm nelle prime ore, Stam 2010). Appare subito.
+- Con la pelle nascosta si tinge tutta la capsula di quell'osso, come per i polpastrelli.
+
+## Carichi dell'ultimo colpo
+- In cima alla scheda "Lesioni": descrizione del colpo, forza massima sulla mano e i cinque tessuti più vicini alla
+  soglia, con la percentuale. La lista sotto tiene i massimi da "Guarisci" in poi.
+
+## Cosa non è stato fatto
+- Il colore del livido non cambia nel tempo, e un livido non ha effetti sul movimento.
+- La caduta ha sempre l'avambraccio a 50°: per esplorare la direzione servirebbe un comando per l'inclinazione.
+- Le forze dei colpi dipendono dalla rigidezza dei contatti (0,005 s), che non è tarata sulle mazze pesanti.
+
+## Regressione
+- Metà pagina eseguita in Chromium su Linux, prima e dopo la modifica: 71 controlli superati e nessun FAIL in entrambi i
+  casi; caduta, martello da 0,6 kg e pallone danno le stesse lesioni. L'unico CHANGED è lo scenario nuovo
+  `hammer5kg` (5 kg a 4 m/s), aggiunto a mano in `baseline.json`; gli altri valori di riferimento sono quelli di prima.
+- Metà Python non ripetuta: il modello non è cambiato (20 controlli superati lo stesso giorno, prima della modifica).
