@@ -17,6 +17,9 @@ build/skin_v1/
 # regression run output
 tests/last_report.json
 
+# Claude Code local settings (permissions of this machine)
+.claude/settings.local.json
+
 # OS / editors
 .DS_Store
 Thumbs.db
