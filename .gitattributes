@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.wasm binary
+*.task binary
+*.stl binary
+*.bin binary
+*.png binary

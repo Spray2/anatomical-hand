@@ -1,0 +1,24 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# third-party sources fetched for rebuilding (see README: "Rebuilding the model")
+vendor/myo_sim/
+vendor/mujoco_js/
+
+# skin pipeline intermediates (rebuilt by tools/skin_*.py)
+build/skin_mesh_raw.json
+build/skin_mesh.json
+build/skin_prims.json
+build/skin_preview_*.png
+build/skin_v1/
+
+# regression run output
+tests/last_report.json
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

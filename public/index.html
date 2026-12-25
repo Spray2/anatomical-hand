@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mano anatomica</title>
+<style>
+  :root { --bg: #14171c; --card: rgba(24, 28, 35, 0.92); --line: #2c323c; --text: #e6e9ee; --dim: #9aa3af; --accent: #f2b33d;
+          --act: #ff4a2a; --ok: #5fbf7a; --warn: #f2b33d; --bad: #ff5a46; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; overflow: hidden; }
+  #app { position: fixed; inset: 0; }
+  .card { position: fixed; background: var(--card); border: 1px solid var(--line); border-radius: 10px; backdrop-filter: blur(6px); }
+  details.card > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 8px; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::after { content: '▸'; color: var(--dim); }
+  details.card[open] > summary::after { content: '▾'; }
+  .sum { color: var(--dim); font-weight: 400; }
+  #controls { top: 12px; left: 12px; width: 300px; max-height: calc(100% - 90px); overflow: auto; }
+  #right { position: fixed; top: 12px; right: 12px; width: 340px; max-height: calc(100% - 90px); overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+  #right .card { position: static; }
+  .irow { display: grid; grid-template-columns: 1fr 60px; gap: 2px 8px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+  .irow .n { grid-column: 1 / 3; }
+  .irow.hurt .n { color: #ff8a78; font-weight: 600; }
+  .irow .bar { height: 6px; background: #2a303a; border-radius: 3px; overflow: hidden; align-self: center; }
+  .irow .bar i { display: block; height: 100%; }
+  .irow .v { grid-column: 1 / 3; color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .irow { grid-template-columns: 1fr; }
+  .sum.bad { color: #ff8a78; }
+  .body { padding: 0 14px 12px; }
+  h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 12px 0 6px; font-weight: 600; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; border-radius: 0; }
+  button { background: #222832; color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; font: inherit; cursor: pointer; }
+  button:hover { background: #2a313c; }
+  button[aria-pressed="true"] { background: #3a3220; border-color: var(--accent); color: #ffd98a; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .row label { flex: 0 0 96px; color: var(--dim); }
+  .row input[type=range] { flex: 1; accent-color: var(--accent); }
+  .row output { flex: 0 0 52px; text-align: right; font-variant-numeric: tabular-nums; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 5px; }
+  .note { color: var(--dim); font-size: 12px; margin: 8px 0 0; }
+  #readout { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-variant-numeric: tabular-nums; }
+  #readout span:nth-child(odd) { color: var(--dim); }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-variant-numeric: tabular-nums; }
+  .kv span:nth-child(odd) { color: var(--dim); }
+  .grid.g2 { grid-template-columns: repeat(2, 1fr); }
+  .mgroup { margin-top: 10px; }
+  .mrow { display: grid; grid-template-columns: 1fr 72px 46px; gap: 6px; align-items: center; padding: 2px 4px; border-radius: 5px; }
+  .mrow.hl { background: #3a2a24; }
+  .mrow .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow .n b { font-weight: 600; color: #ffd0c4; margin-right: 4px; font-size: 11px; }
+  .mrow input[type=range] { width: 72px; accent-color: var(--act); }
+  .mrow input[type=range]:disabled { opacity: 1; }
+  .mrow .f { text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; font-size: 12px; }
+  #bar { left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; padding: 8px 10px; }
+  .row select, #bar select, .grid select { background: #222832; color: var(--text); border: 1px solid var(--line); border-radius: 7px; padding: 5px; font: inherit; }
+  #time { min-width: 64px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #tip { position: fixed; pointer-events: none; background: rgba(10, 12, 16, .92); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; display: none; z-index: 5; }
+  #status { position: fixed; left: 12px; bottom: 6px; color: #5d6672; font-size: 11px; }
+  #credits { position: fixed; right: 12px; bottom: 6px; color: #5d6672; font-size: 11px; line-height: 1.35;
+             max-width: calc(50vw - 140px); text-align: right; }   /* stays right of the centred play bar */
+  #credits a { color: inherit; }
+  @media (max-width: 760px) {
+    #controls, #right { width: calc(100% - 24px); max-height: 46%; }
+    #right { top: auto; bottom: 74px; right: 12px; }
+    #status, #credits { display: none; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+
+<details id="controls" class="card" open>
+  <summary>Mano anatomica <span class="sum" id="sum-mode">· postura</span></summary>
+  <div class="body">
+    <h3>Comando</h3>
+    <div class="seg">
+      <button id="m-pose" aria-pressed="true" title="Scegli un gesto: un controllore calcola quali muscoli attivare">Postura</button>
+      <button id="m-muscle" aria-pressed="false" title="Attiva tu i muscoli, uno per uno">Muscoli</button>
+    </div>
+    <div id="pose-box">
+      <h3>Gesti</h3>
+      <div class="grid" id="gestures"></div>
+      <div class="row"><label for="grip" title="Quanto stringono Pugno e Presa, oltre a raggiungere la posa">Forza di presa</label><input id="grip" type="range" min="0" max="100" value="80"><output id="grip-v">80%</output></div>
+      <div class="row"><label for="amax" title="Attivazione massima concessa a ogni muscolo">Limite muscoli</label><input id="amax" type="range" min="0" max="100" value="100"><output id="amax-v">100%</output></div>
+    </div>
+    <div id="muscle-box" hidden>
+      <p class="note">Muovi i cursori nell'elenco dei muscoli. I preset accendono gruppi interi.</p>
+      <div class="grid" id="presets"></div>
+    </div>
+    <h3>Gemello (webcam)</h3>
+    <div class="grid">
+      <button id="tw-start" aria-pressed="false" title="La mano simulata segue la tua, ripresa dalla webcam">Avvia webcam</button>
+      <button id="tw-cal" title="Mano aperta e piatta, polso dritto, gomito piegato e inquadrato: premi, e quella diventa la posa di riferimento">Calibra aperta</button>
+      <button id="tw-fist" title="Dopo la mano aperta: chiudi il pugno davanti alla webcam e premi. Corregge la flessione che la stima di profondità appiattisce">Calibra pugno</button>
+    </div>
+    <div class="toggles" style="margin-top:6px">
+      <button id="tw-wrist" aria-pressed="true" title="Il polso segue la rotazione della tua mano. Riferimento: il polso dritto di «Calibra aperta»">Segui il polso</button>
+      <button id="tw-elbow" aria-pressed="true" title="Un secondo modello trova spalla, gomito e polso: il polso si misura rispetto all'avambraccio vero, anche se muovi il braccio. Serve il gomito inquadrato, meglio piegato">Usa il gomito</button>
+    </div>
+    <div class="row"><label for="tw-side">Mano mostrata</label>
+      <select id="tw-side" title="Una mano sinistra viene specchiata sulla destra del modello">
+        <option value="auto" selected>automatica</option><option value="right">destra</option><option value="left">sinistra</option></select></div>
+    <canvas id="tw-view" width="272" height="204" hidden style="width:100%;margin-top:6px;border-radius:6px"></canvas>
+    <p class="note" id="tw-msg"></p>
+    <h3>Braccio e oggetto</h3>
+    <div class="row"><label for="lower">Altezza braccio</label><input id="lower" type="range" min="-75" max="120" value="0"><output id="lower-v">0 cm</output></div>
+    <div class="grid">
+      <button id="seq" title="Abbassa, afferra, solleva">Solleva il manubrio</button>
+      <button id="obj-reset">Rimetti manubrio</button>
+      <button id="reset">Ripristina</button>
+    </div>
+    <div class="row"><label for="mass">Peso</label>
+      <select id="mass"><option value="0.5">0,5 kg</option><option value="1" selected>1 kg</option><option value="2">2 kg</option><option value="3">3 kg</option><option value="5">5 kg</option></select></div>
+    <h3>Traumi</h3>
+    <div class="grid" id="traumas">
+      <button data-k="fall" title="La mano tesa a polso esteso cade sul tavolo con il peso del braccio">Caduta sulla mano</button>
+      <button data-k="hammer" title="Un martello colpisce la falange media dell'indice con la mano appoggiata al tavolo">Martellata</button>
+      <button data-k="ball" title="Un pallone da basket colpisce il polpastrello dell'indice teso">Pallonata</button>
+    </div>
+    <div class="row"><label for="fall-h" title="Altezza della mano sopra il tavolo quando il braccio viene lasciato cadere">Caduta da</label><input id="fall-h" type="range" min="2" max="35" value="10"><output id="fall-h-v">10 cm</output></div>
+    <div class="row"><label for="fall-m" title="Massa che grava sul braccio oltre ad avambraccio e mano (quota del peso corporeo)">Massa sul braccio</label><input id="fall-m" type="range" min="0" max="30" value="3"><output id="fall-m-v">3 kg</output></div>
+    <div class="row"><label for="ham-v" title="Velocità della testa al momento del colpo (caduta libera da 1 m = 4,4 m/s; un colpo vibrato 5-10 m/s)">Colpo a</label><input id="ham-v" type="range" min="1" max="12" value="4"><output id="ham-v-v">4 m/s</output></div>
+    <div class="row"><label for="ham-m">Peso martello</label><input id="ham-m" type="range" min="2" max="15" value="6"><output id="ham-m-v">0,6 kg</output></div>
+    <div class="row"><label for="ball-v">Pallone a</label><input id="ball-v" type="range" min="2" max="25" value="8"><output id="ball-v-v">8 m/s</output></div>
+    <div class="grid"><button id="heal" title="Annulla tutte le lesioni">Guarisci</button></div>
+    <p class="note" id="trauma-msg"></p>
+    <h3>Vista</h3>
+    <div class="toggles">
+      <button id="t-tendons" aria-pressed="true">Muscoli e tendini</button>
+      <button id="t-skin" aria-pressed="true" title="Pelle continua deformata dalle ossa, colorata dal sangue nei capillari">Pelle</button>
+      <button id="t-volume" aria-pressed="false" title="Capsule dei tessuti molli del modello (contatti)">Volumi</button>
+      <button id="t-wrap" aria-pressed="false">Avvolgimenti</button>
+      <button id="t-arm" aria-pressed="false">Omero</button>
+      <button id="t-vessels" aria-pressed="true">Vasi</button>
+    </div>
+    <div class="row"><label for="skin-op">Opacità pelle</label><input id="skin-op" type="range" min="5" max="100" value="55"><output id="skin-op-v">55%</output></div>
+    <h3>Misure</h3>
+    <div id="readout"></div>
+    <p class="note">Modello muscolo-scheletrico MyoHand (MyoSim): 23 articolazioni, 39 muscoli con tendini che si
+      avvolgono sulle ossa, simulato con MuJoCo nel browser. Il colore di ogni muscolo indica la sua attivazione.</p>
+  </div>
+</details>
+
+<div id="right">
+  <details id="blood" class="card" open>
+    <summary>Circolazione <span class="sum" id="sum-blood"></span></summary>
+    <div class="body">
+      <div id="bloodread" class="kv"></div>
+      <h3>Prove</h3>
+      <div class="grid g2">
+        <button id="b-allen" title="Comprime radiale e ulnare, poi rilascia l'ulnare e misura in quanto tempo tornano a colorarsi le dita">Test di Allen</button>
+        <button id="b-crt" title="Preme il polpastrello dell'indice per 5 s e misura in quanto tempo torna il sangue">Riempimento capillare</button>
+      </div>
+      <div class="toggles" style="margin-top:6px">
+        <button id="b-rad" aria-pressed="false" title="Pressione di 250 mmHg sull'arteria radiale al polso">Comprimi radiale</button>
+        <button id="b-uln" aria-pressed="false" title="Pressione di 250 mmHg sull'arteria ulnare al polso">Comprimi ulnare</button>
+      </div>
+      <div class="row"><label for="cuff" title="Laccio all'avambraccio: sotto la minima blocca le vene (congestione), sopra la massima blocca le arterie (ischemia)">Laccio</label><input id="cuff" type="range" min="0" max="250" step="5" value="0"><output id="cuff-v">0 mmHg</output></div>
+      <div class="toggles" style="margin-top:6px">
+        <button id="b-endure" aria-pressed="false" title="Solleva il manubrio (peso scelto in Braccio e oggetto) e lo tiene finché scivola: la fatica dei muscoli cresce, e recuperano solo se arriva sangue. Prova con e senza laccio, anche più volte di fila; la velocità 10× accorcia l'attesa">Prova di resistenza</button>
+      </div>
+      <div class="row"><label for="heart" title="Altezza del polso sopra il cuore con il braccio nella posizione iniziale">Mano sul cuore</label><input id="heart" type="range" min="-60" max="60" value="0"><output id="heart-v">0 cm</output></div>
+      <h3>Taglio</h3>
+      <div class="row"><label for="cut-f">Arteria digitale</label>
+        <select id="cut-f"><option value="2r">indice, lato radiale</option><option value="2u">indice, lato ulnare</option><option value="3r">medio, lato radiale</option>
+          <option value="3u">medio, lato ulnare</option><option value="4r">anulare, lato radiale</option><option value="4u">anulare, lato ulnare</option>
+          <option value="5r">mignolo, lato radiale</option><option value="5u">mignolo, lato ulnare</option></select></div>
+      <div class="grid g2"><button id="b-cut" title="Recide l'arteria digitale propria lungo la falange prossimale">Taglia</button>
+        <button id="b-press" aria-pressed="false" title="Pressione diretta sulla ferita">Premi sulla ferita</button></div>
+      <p class="note" id="blood-msg"></p>
+      <p class="note">Rete di arterie, vene e letti capillari (modello a parametri concentrati, pulsante). Il colore dei
+        tessuti segue il sangue nei loro capillari: impallidiscono se schiacciati o senza afflusso, si scuriscono se
+        congesti. Dati e limiti in NOTES.md.</p>
+    </div>
+  </details>
+  <details id="injuries" class="card" open>
+    <summary>Lesioni <span class="sum" id="sum-inj">· nessuna</span></summary>
+    <div class="body">
+      <div id="injlist"></div>
+      <p class="note">Carico massimo raggiunto da ogni tessuto rispetto alla sua soglia di rottura (dalla letteratura).
+        Le soglie e le conseguenze sono descritte in NOTES.md.</p>
+    </div>
+  </details>
+  <details id="muscles" class="card" open>
+    <summary>Muscoli <span class="sum" id="sum-mus"></span></summary>
+    <div class="body" id="mlist"></div>
+  </details>
+</div>
+
+<div id="bar" class="card">
+  <button id="play" aria-pressed="false">⏸ Pausa</button>
+  <select id="speed" title="Velocità">
+    <option value="10">10×</option><option value="4">4×</option><option value="1" selected>1×</option><option value="0.5">0,5×</option><option value="0.25">0,25×</option><option value="0.1">0,1×</option>
+  </select>
+  <span id="time">0,00 s</span>
+</div>
+<div id="tip"></div>
+<div id="status">caricamento…</div>
+<div id="credits">Modello: <a href="https://github.com/MyoHub/myo_sim" target="_blank" rel="noopener">MyoSim / MyoHand</a> (Apache-2.0), derivato da <a href="https://simtk.org/projects/upexdyn/" target="_blank" rel="noopener">MoBL-ARMS</a> (Holzbaur et al. 2005, accordo d'uso SimTK) e <a href="https://simtk.org/projects/hand_muscle" target="_blank" rel="noopener">2nd-Hand</a> · fisica: <a href="https://github.com/google-deepmind/mujoco" target="_blank" rel="noopener">MuJoCo</a> (Apache-2.0)</div>
+<script type="module" src="./main.js?v=81"></script>
+</body>
+</html>

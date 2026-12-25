@@ -1,0 +1,4 @@
+# Python side (model composition, fits, regression). The browser page needs no install.
+# MuJoCo must match the WebAssembly build in public/vendor/mujoco (3.17.0); MyoSim needs mujoco < 4.
+mujoco==3.17.0
+numpy>=2.0

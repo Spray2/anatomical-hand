@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>MuJoCo hand probe</title>
+<style>body { font: 14px system-ui; background: #15181d; color: #dde; padding: 16px; } pre { white-space: pre-wrap; }</style>
+</head>
+<body>
+<h1>Prova MuJoCo WebAssembly · mano MyoSim</h1>
+<pre id="out">caricamento…</pre>
+<script type="module">
+import loadMujoco from './vendor/mujoco/mujoco.js';
+const out = document.getElementById('out');
+const log = (s) => (out.textContent += '\n' + s);
+try {
+  const t0 = performance.now();
+  const mj = await loadMujoco();
+  log(`wasm pronto in ${Math.round(performance.now() - t0)} ms`);
+  const xml = await fetch('./model/myohand_r.xml').then((r) => r.text());
+  const files = [...new Set([...xml.matchAll(/file="([^"]+)"/g)].map((m) => m[1]))];
+  mj.FS.mkdir('/model'); mj.FS.mkdir('/model/meshes');
+  await Promise.all(files.map(async (f) => mj.FS.writeFile(`/model/${f}`, new Uint8Array(await fetch(`./model/${f}`).then((r) => r.arrayBuffer())))));
+  mj.FS.writeFile('/model/myohand_r.xml', xml);
+  const t1 = performance.now();
+  const model = mj.MjModel.from_xml_path('/model/myohand_r.xml');
+  const data = new mj.MjData(model);
+  log(`modello caricato in ${Math.round(performance.now() - t1)} ms: ${model.nbody} corpi, ${model.njnt} articolazioni, ${model.nu} muscoli, ${model.ntendon} tendini, ${files.length} mesh`);
+  const jname = (i) => mj.mj_id2name(model, mj.mjtObj.mjOBJ_JOINT.value, i);
+  const aid = (n) => mj.mj_name2id(model, mj.mjtObj.mjOBJ_ACTUATOR.value, n);
+  const qadr = (n) => model.jnt_qposadr[mj.mj_name2id(model, mj.mjtObj.mjOBJ_JOINT.value, n)];
+  const run = (acts, secs) => {
+    mj.mj_resetData(model, data);
+    const ctrl = data.ctrl;
+    for (const [n, v] of Object.entries(acts)) ctrl[aid(n)] = v;
+    const steps = Math.round(secs / model.opt.timestep), s = performance.now();
+    for (let k = 0; k < steps; k++) mj.mj_step(model, data);
+    return (performance.now() - s) / 1000;
+  };
+  const deg = (r) => Math.round(r * 1800 / Math.PI) / 10;
+  const wallRest = run({}, 2);
+  const fist = { FDP2: 1, FDP3: 1, FDP4: 1, FDP5: 1, FDS2: 1, FDS3: 1, FDS4: 1, FDS5: 1 };
+  const wallFist = run(fist, 2);
+  const q = data.qpos;
+  const res = {
+    joints: Array.from({ length: model.njnt }, (_, i) => jname(i)).length,
+    realtime_rest: +(2 / wallRest).toFixed(1), realtime_fist: +(2 / wallFist).toFixed(1),
+    fist_deg: Object.fromEntries(['mcp2_flexion_r', 'pm2_flexion_r', 'md2_flexion_r', 'mcp5_flexion_r'].map((n) => [n, deg(q[qadr(n)])])),
+  };
+  log(JSON.stringify(res, null, 1));
+  window.__probe = res;
+} catch (e) { log('ERRORE: ' + (e.stack || e)); window.__probe = { error: String(e) }; }
+</script>
+</body>
+</html>
