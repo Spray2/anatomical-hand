@@ -1855,3 +1855,34 @@ una griglia a mano, scelto dentro una zona di valori vicini tutti senza errori.
 - **Limite:** le correzioni valgono per questi due brani. Un brano nuovo va studiato da capo; un controllo che generalizza
   richiede apprendimento vero e proprio. Apertura della mano sotto l'ottava, niente passaggio del pollice, niente pedale.
 - La correzione della deviazione del polso arriva ora da `myohand_r.xml` (unione con main): tolta da `compose_piano.py`.
+
+## Pianoforte: applicazione dal vivo (2026-12-25, l'utente: prima l'app, poi il corso)
+
+`/piano/` ora fa scegliere un brano o aprire un file MIDI, lo fa studiare alle mani e lo suona mentre lo calcola.
+
+- **MIDI** (`midi.js`): formati 0 e 1, cambi di tempo, batteria esclusa. Provato con file scritti apposta (una e due tracce)
+  e con BWV 846 dal progetto Tonejs/Midi: 6 tracce, 1269 note tenute, 13 tolte.
+- **Mani e dita** (`arrange.js`). Due tracce: una per mano; altrimenti la divisione costa meno movimento possibile (sul solo
+  elenco delle note ritrova la mano giusta in 78 note su 78 dell'Inno, 25 su 26 di Per Elisa). Le dita si scelgono con una ricerca
+  a fascio: apertura misurata delle dita (`REACH`), tempo di spostamento del braccio, dito ancora occupato, pollice sui neri. I
+  pesi sono STIME nostre. Nell'Inno coincide con la diteggiatura a mano in 69 note su 78, in Per Elisa in 13 su 26, dove però
+  a prima vista va meglio: 26 giuste e 6 di troppo contro 25 e 7. Accordi oltre la sesta: restano la nota estrema e
+  quelle a portata, le altre si tolgono e la pagina lo dice. Intensità minima 0,8 m/s (sotto, il colpo è inaffidabile).
+- **Studio** (`study.js`). Il brano è diviso in passaggi di circa 1 s per mano; ogni esecuzione prova una modifica diversa in
+  tutti i passaggi sbagliati insieme, si tengono le migliori di ciascuno, si risuona 4 volte con ±1 ms e restano solo quelle
+  che migliorano la media. Prima si provava una modifica per volta su tutto il brano (380 prove di 6 esecuzioni per 26
+  note): `tests/piano_practice.mjs` è sostituito da `tests/piano_study.mjs`, che usa lo stesso codice della pagina.
+- **Dal vivo** (`worker.js`, `stage.js`). La fisica gira in un processo a parte; il suono parte quando, alla velocità appena
+  misurata, il calcolo resterà avanti fino alla fine, e se non basta immagine e suono aspettano insieme. Nel cloud, con
+  disegno senza scheda grafica: velocità 0,8–1,0 del reale, attesa 5–10 s, nessuna interruzione.
+- **Voto:** 10 meno gli errori (metà note sbagliate = 0) e fino a mezzo punto ciascuno per tempo e intensità. È nostro.
+
+| Brano mai visto (4 processi) | A prima vista | Dopo lo studio | Otto prove con ±1 ms nuovi |
+|---|---|---|---|
+| Petzold, Minuetto in sol, 101 note | 100 giuste, 10 di troppo | 101 giuste, 1 di troppo, 15 ms (8 min) | 0 perfette; in media 0,6 mancanti e 2,5 di troppo |
+| Bach, Preludio in do (inizio), 66 note | 65 giuste, 5 di troppo | 66 giuste, 2 di troppo, 16 ms (6 min) | 1 perfetta; in media 0,1 mancanti e 1,4 di troppo |
+
+- **Limiti.** Lo studio vale per quel brano a quella velocità e durata, e si salva solo nel browser. Quasi mai arriva a zero errori:
+  1–3 per esecuzione resistono. Niente ottave, pedale o passaggio del pollice; oltre circa 8 attacchi al secondo per mano la
+  pagina rallenta il file. Le trascrizioni di Petzold e Bach sono scritte a memoria, da confrontare con un'edizione.
+  Regressione della pagina principale non eseguita: nessun suo file è cambiato.

@@ -9,7 +9,7 @@ import { RATIO, BLOW, LETOFF } from './action.js';
 const CTRL = 0.004;
 const LIFT = -0.05;              // m, height of the arm against duo.xml: every finger reaches the key bottom (static reach test)
 const BACK = -0.010;               // m, the hand a little back: long fingers stay clear of the black keys
-const NAT = { 1: 2, 2: 1, 3: 0, 4: -1, 5: -1.45 };              // keys from the middle finger; the model's little finger abducts 15 degrees at most
+export const NAT = { 1: 2, 2: 1, 3: 0, 4: -1, 5: -1.45 };              // keys from the middle finger; the model's little finger abducts 15 degrees at most
 const S_LET = (BLOW - LETOFF) / RATIO;
 const FJ = { 1: ['cmc_flexion', 'cmc_abduction', 'mp_flexion_r', 'ip_flexion_r'],
   2: ['mcp2_flexion_r', 'mcp2_abduction_r', 'pm2_flexion_r', 'md2_flexion_r'], 3: ['mcp3_flexion_r', 'mcp3_abduction_r', 'pm3_flexion_r', 'md3_flexion'],
@@ -18,7 +18,7 @@ const TIP = { 1: 'distal_thumb_r', 2: 'distph2_r', 3: 'distph3_r', 4: 'distph4_r
 const CAP = { 1: 'distal_thumb_coll_r', 2: 'distph2_coll_r', 3: 'distph3_coll_r', 4: 'distph4_coll_r', 5: '5distph_coll_r' };
 const WRIST = ['pro_sup_r', 'deviation_r', 'flexion_r'];
 // curved playing posture (rad), the pull of the null space
-const REACH = { 1: [20, 54], 2: [2, 29], 3: [-12, 14], 4: [-28, -4], 5: [-35, -12] };   // mm sideways from the hand's middle, toward the thumb: comfortable part of each finger's reach (static reach test)
+export const REACH = { 1: [20, 54], 2: [2, 29], 3: [-12, 14], 4: [-28, -4], 5: [-35, -12] };   // mm sideways from the hand's middle, toward the thumb: comfortable part of each finger's reach (static reach test)
 const POSE = { 1: [-0.1, 0.35, -0.1, -0.15], 2: [0.5, 0.05, 0.7, 0.35], 3: [0.5, 0, 0.75, 0.35], 4: [0.5, 0, 0.75, 0.35], 5: [0.45, -0.05, 0.6, 0.3] };
 const ELBOW_Y = -0.0074;            // m, right elbow from the hand's middle line in duo.xml's neutral posture
 const SHOULDER = 0.19;             // m from the middle of the body to the shoulder, as in tools/compose_piano.py

@@ -2,27 +2,49 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mani al pianoforte · prova di fattibilità</title>
+<title>Mani al pianoforte</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #14171c; color: #e6e3dc; font: 15px/1.45 system-ui, sans-serif; overflow: hidden; }
-  #app canvas { display: block; }
-  #bar { position: fixed; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  button, select { font: inherit; color: inherit; background: #262b33; border: 1px solid #444c58; border-radius: 6px; padding: 8px 14px; }
-  button:hover:not(:disabled) { background: #333a45; } button:disabled { opacity: .5; }
-  button:focus-visible, select:focus-visible { outline: 2px solid #ff9a5c; outline-offset: 2px; }
-  label { display: flex; gap: 6px; align-items: center; }
-  #msg { flex: 1 1 260px; font-variant-numeric: tabular-nums; }
+  :root { --bg: #14171c; --panel: #1c2027; --line: #3d4550; --ink: #ece8df; --dim: #a9adb3; --right: #ff9a5c; --left: #74b4e8; --wrong: #ff5a5a; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; }
+  #app { position: relative; flex: 1 1 auto; min-height: 200px; overflow: hidden; }
+  #app canvas { display: block; position: absolute; inset: 0; }
+  #views { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  #views button { padding: 5px 10px; font-size: 13px; }
+  #panel { flex: none; background: var(--panel); border-top: 1px solid var(--line); padding: 10px 16px 14px; }
+  #roll { display: block; width: 100%; height: 96px; cursor: pointer; border-radius: 4px; background: var(--bg); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 10px; }
+  button, select { font: inherit; color: var(--ink); background: #282e37; border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; }
+  button:hover:not(:disabled) { background: #343b46; } button:disabled, select:disabled { opacity: .5; }
+  button:focus-visible, select:focus-visible, input:focus-visible, #roll:focus-visible { outline: 2px solid var(--right); outline-offset: 2px; }
+  #play { background: var(--right); border-color: var(--right); color: #20130a; font-weight: 600; min-width: 92px; } #play:hover:not(:disabled) { background: #ffb182; }
+  button[aria-pressed="true"] { border-color: var(--right); color: var(--right); }
+  #score { max-width: min(340px, 100%); }
+  label { display: flex; gap: 6px; align-items: center; color: var(--dim); }
+  #msg { margin: 8px 0 0; min-height: 1.45em; font-variant-numeric: tabular-nums; }
+  #info { margin: 2px 0 0; color: var(--dim); font-size: 13px; min-height: 1.45em; font-variant-numeric: tabular-nums; }
+  body.drop #app::after { content: "Lascia qui il file MIDI"; position: absolute; inset: 12px; display: grid; place-items: center; border: 2px dashed var(--right); border-radius: 8px; background: #14171cd0; font-size: 20px; }
+  @media (max-width: 640px) { #roll { height: 64px; } #panel { padding: 8px 10px 10px; } button, select { padding: 7px 10px; } }
 </style>
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/" } }</script>
 </head>
 <body>
-<div id="app"></div>
-<div id="bar">
-  <select id="score" aria-label="Brano"></select>
-  <button id="play" disabled>Suona</button>
-  <label><input type="checkbox" id="practised" checked> con le correzioni imparate</label>
-  <span id="msg" role="status">Caricamento del modello…</span>
+<div id="app"><div id="views" role="group" aria-label="Vista"></div></div>
+<div id="panel">
+  <canvas id="roll" tabindex="0" role="slider" aria-label="Posizione nel brano" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></canvas>
+  <div class="row">
+    <button id="play" disabled>Suona</button>
+    <button id="stop" disabled>Ferma</button>
+    <select id="score" aria-label="Brano" disabled></select>
+    <button id="load" disabled>Apri un file MIDI</button><input type="file" id="file" accept=".mid,.midi,audio/midi" hidden>
+    <label>Velocità <select id="speed" disabled></select></label>
+    <label>Durata <select id="max" disabled><option value="20">primi 20 s</option><option value="45">primi 45 s</option><option value="0" selected>tutto</option></select></label>
+    <button id="study" disabled>Fai studiare</button>
+    <label><input type="checkbox" id="practised" checked disabled> usa ciò che ha studiato</label>
+  </div>
+  <p id="msg" role="status">Caricamento delle mani…</p>
+  <p id="info"></p>
 </div>
-<script type="module" src="./main.js?v=4"></script>
+<script type="module" src="./main.js?v=5"></script>
 </body>
 </html>

@@ -75,7 +75,10 @@ hammer: redness, bruise, abrasion, split skin that bleeds.
 string-and-hammer sound without samples. Plays "Ode to Joy" with both hands (78 of 78 notes, none extra) and the
 opening of "Für Elise" (26 of 26, none extra). The arms have shoulder, elbow and forearm rotation (joint motors with human
 strength); arm weight gives fortissimo (hammer 3.7 m/s). Open: own project or not, shoulder and elbow muscles, and
-learning that generalises: today every piece is practised on its own (`tests/piano_practice.mjs`).
+learning that generalises (a "piano course"): today every piece is practised on its own.
+Later the same day the page became an application: MIDI import, automatic split between the hands and fingering
+(`arrange.js`), practice in the page (`study.js`), live playback while the physics runs in a worker. Unseen pieces at first
+sight: 99 % of the notes and 5-10 wrong keys; after 6-8 minutes of practice 1-3 mistakes. Next, chosen by the user: the course.
 
 ## Open items
 
