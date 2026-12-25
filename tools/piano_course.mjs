@@ -4,6 +4,7 @@
 // note; Salimans et al. 2017, arXiv 1703.03864). Rhythm, loudness and landing errors are measured, so they are learnt directly.
 // Usage: node tools/piano_course.mjs train <minutes> [--from file] [--out file] [--seed 1] [--lr 0.003] [--sigma 1] [--batch 8]
 //        node tools/piano_course.mjs gather <minutes> [--from file] [--out file.jsonl] [--batch 5]: performances for tools/piano_learn.mjs
+//        node tools/piano_course.mjs practise <folder of MIDI files> [--only list.txt] [--out file.jsonl] [--rounds 2] [--seconds 10]: every try, for the same purpose
 //        node tools/piano_course.mjs exam [weights file] [--times 4]        no file: at sight without the course
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -17,10 +18,10 @@ if (!isMainThread) {
   const stage = await createStage(await loadMujoco(), (f) => fs.readFileSync(PUB + f));
   Object.assign(stage.player.par, JSON.parse(process.env.PAR ?? '{}'));                       // trials of the controller
   // weights -> corrections, eps: change of each output of each note
-  parentPort.on('message', async ({ id, notes, weights, hidden, eps, jitter }) => {
+  parentPort.on('message', async ({ id, notes, weights, hidden, eps, jitter, fix }) => {
     stage.player.fix = new Map(); stage.player.load(notes); const X = context(stage.player), net = weights && new Net(X[0].length, hidden, weights);
     const ys = X.map((x, i) => { const y = net ? net.forward(x).y : new Float64Array(OUT); if (eps) for (let k = 0; k < OUT; k++) y[k] += eps[i][k]; return y; });
-    const r = await stage.perform({ notes, fix: net || eps ? toFix(ys, notes) : [], jitter }); parentPort.postMessage({ id, X, ys, r });
+    const r = await stage.perform({ notes, fix: fix ?? (net || eps ? toFix(ys, notes) : []), jitter }); parentPort.postMessage({ id, X, ys, r });
   });
   parentPort.postMessage('ready');
 } else {
@@ -59,6 +60,26 @@ if (!isMainThread) {
   };
 
   if (mode === 'exam') await exam(arg ? load(arg) : {});
+  else if (mode === 'practise') {
+    // every MIDI file of a folder (or those named in --only file): the first --seconds, practised for --rounds; every performance is written down, better or worse
+    const { study } = await import('../public/piano/study.js'), { prepare } = await import('../public/piano/pieces.js'), r4 = (x) => Math.round(x * 1e4) / 1e4, net = load(from || `${PUB}piano/course.json`);
+    const only = opt('only', ''), secs = opt('seconds', 10), rounds = opt('rounds', 2), file = fs.createWriteStream(out, { flags: 'a' }), list = (only ? fs.readFileSync(only, 'utf8').split('\n').filter(Boolean) : fs.readdirSync(arg).filter((f) => /\.midi?$/i.test(f)).sort());
+    const one = async () => {
+      while (list.length) {
+        const f = list.shift();
+        try {
+          const p = parseMidi(new Uint8Array(fs.readFileSync(`${arg}/${f}`)).buffer), t0 = Math.min(...p.tracks.flatMap((k) => k.notes.map((n) => n.t))); let a = prepare(p, cfg, { max: t0 + secs }), speed = 1;
+          if (a.fastest > 8) { speed = Math.max(0.3, Math.floor(80 / a.fastest) / 10); a = prepare(p, cfg, { max: t0 + secs * speed, speed }); }       // as the page does
+          const { notes } = a, first = await play({ notes, ...net }), fix = toFix(first.ys, notes), log = []; let last = null;
+          const perform = async (fx, jitter) => { const { r } = await play({ notes, fix: fx, jitter }); log.push({ fix: fx.map(([i, c]) => [i, ...GENES.map((g) => r4(c[g] ?? (g === 'kv' ? 1 : 0)))]), hit: r.rows.map((q) => (q.dt === null ? 0 : 1)), dt: r.rows.map((q) => (q.dt === null ? null : r4(q.dt))), miss: r.rows.map((q) => (q.miss ?? []).map(r4)), wrong: r.wrong.map((x) => [x.midi, r4(x.t), x.prev, x.next, x.held ? 1 : 0, x.side ?? 0, x.nside ?? 0]) }); return r; };
+          let before = null; await study({ notes, fix, play: perform, lanes: 4, rounds, seconds: 1e9, onRound: (s) => { before ??= s; last = s; } });
+          file.write(JSON.stringify({ f, speed, notes: notes.map((n) => [n.hand, n.midi, n.finger, r4(n.t), r4(n.dur), r4(n.v)]), x: first.X.map((x) => [...x].map(r4)), log, best: last.fix.map(([i, c]) => [i, ...GENES.map((g) => r4(c[g] ?? (g === 'kv' ? 1 : 0)))]) }) + '\n');
+          console.log(`${f.padEnd(34)} x${speed} ${String(notes.length).padStart(3)} notes, left out ${a.left.length}: wrong ${before.wrong.toFixed(1)} -> ${last.wrong.toFixed(1)}`);
+        } catch (e) { console.log(`${f}: ${e.message}`); }
+      }
+    };
+    await Promise.all([one(), one()]); await new Promise((ok) => file.end(ok));
+  }
   else if (mode === 'gather') {
     // many exercises, each played once as the course says and then with changes of every size: one line per performance, for tools/piano_learn.mjs
     const start = Date.now(), net = load(from || `${PUB}piano/course.json`), file = fs.createWriteStream(out, { flags: 'a' }), r3 = (x) => Math.round(x * 1e3) / 1e3; let no = 1e4 * seed0, plays = 0, wrong = 0, N = 0;

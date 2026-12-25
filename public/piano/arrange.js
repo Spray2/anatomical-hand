@@ -2,7 +2,7 @@
 // Both choices are beam searches over the onsets of the piece. The costs are ESTIMATES in arbitrary units, built on what this
 // model can do rather than on a teacher's rules: fingers reach as far as HANDS in player.js says (measured), the arm carries the
 // hand between positions (no thumb-under), a released finger needs about 0.15-0.24 s before it plays again.
-import { HANDS, HAND } from './player.js?v=7';
+import { HANDS, HAND } from './player.js?v=8';
 import { hammerSpeed } from './scores.js?v=4';
 
 const WHITE = 23.5, BEAM = 80, TOGETHER = 0.03;                    // mm per white key; onsets closer than this are one chord

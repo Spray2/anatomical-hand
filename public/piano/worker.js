@@ -1,7 +1,7 @@
 // One stage in its own thread. In: { id, job } plays a job of stage.perform(); 'stop' gives up what is running.
 // Out: { ready }, { id, chunk } while playing (only with fps), { id, r } at the end (r is null when stopped), { id, still }, { id, sight }.
 import loadMujoco from '../vendor/mujoco/mujoco.js';
-import { createStage } from './stage.js?v=3';
+import { createStage } from './stage.js?v=4';
 
 const PUB = new URL('../', import.meta.url);
 const read = async (f) => { const r = await fetch(new URL(f, PUB), f.endsWith('.xml') || f.endsWith('.json') ? { cache: 'no-cache' } : {}); if (!r.ok) throw new Error(`manca ${f}`); return new Uint8Array(await r.arrayBuffer()); };

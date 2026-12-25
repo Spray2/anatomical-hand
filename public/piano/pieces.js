@@ -1,7 +1,7 @@
 // From a piece (built in, or a MIDI file) to the notes the hands will play. Used by the page and by tests/piano_study.mjs.
 import { SCORES, PLAIN, toNotes, plainTracks, fiveFinger } from './scores.js?v=4';
-import { arrange } from './arrange.js?v=3';
-import { HAND } from './player.js?v=7';
+import { arrange } from './arrange.js?v=4';
+import { HAND } from './player.js?v=8';
 import { interpret, isFlat, findKey } from './interpret.js?v=1';
 
 const beatsOf = ({ bpm, per, tracks }) => { const n = Math.ceil(Math.max(...tracks.flat().map((x) => x.b + x.len))); return Array.from({ length: n }, (_, i) => ({ t: i * 60 / bpm, i: i % per })); };
