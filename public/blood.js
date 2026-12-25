@@ -229,6 +229,16 @@ export class Blood {
   // instantaneous deficit, as before, counted every diastole as missed flow and never the systole as surplus: the
   // relaxed hand built up a debt of ~2, dilated by 21 % and drifted to 113 % of its flow (review). Flow above rest
   // repays the debt at REPAY per unit, and it also fades with a 100 s time constant
+  // volume bed bd would settle at with nothing pressing on it: node pressure between its arteries and its vein (with
+  // gravity), through the same bed law. For drawing the skin around a pressed patch; does not touch the solution
+  freeVolume(bd) {
+    let g = 0, s = 0; const z = this.pos[3 * bd.node + 2];
+    for (const k of [...bd.inLinks, bd.outLink]) {
+      const L = this.links[k], o = L.a === bd.node ? L.b : L.a, G = L.type === 'arteriole' ? L.G0 * this.vasodil(bd.k) : L.G0;
+      g += G; s += G * (this.p[o] + RHO_G * (this.pos[3 * o + 2] - z));
+    }
+    return bedVol(bd.C, s / g);
+  }
   vasodil(k) { const d = this.beds[k].debt; return 1 + Math.min(8, d / 10); }
   step(dt) {
     if (!(dt > 0)) return;                                    // dt = 0 made every pressure NaN (review)

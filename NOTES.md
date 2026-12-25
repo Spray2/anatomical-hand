@@ -1559,7 +1559,7 @@ colpo, lividi dove l'oggetto colpisce. Cambiano solo `main.js`, `index.html` e `
   250–320 N), non del livido. Desmoulin 2007 dà 3,2 J sugli arti, ma senza l'area di contatto.
 - Il livido sta nel punto di contatto al picco del colpo, riportato sulla pelle: pieno entro 5 mm, sfumato fino a
   8 mm (l'emoglobina di una raccolta di 10 mm si allarga da 5 a 8 mm nelle prime ore, Stam 2010). Appare subito.
-- Con la pelle nascosta si tinge tutta la capsula di quell'osso, come per i polpastrelli.
+- Con la pelle nascosta si tinge tutta la capsula di quell'osso. Colore e bordi rivisti lo stesso giorno, vedi sotto.
 
 ## Carichi dell'ultimo colpo
 - In cima alla scheda "Lesioni": descrizione del colpo, forza massima sulla mano e i cinque tessuti più vicini alla
@@ -1575,3 +1575,34 @@ colpo, lividi dove l'oggetto colpisce. Cambiano solo `main.js`, `index.html` e `
   casi; caduta, martello da 0,6 kg e pallone danno le stesse lesioni. L'unico CHANGED è lo scenario nuovo
   `hammer5kg` (5 kg a 4 m/s), aggiunto a mano in `baseline.json`; gli altri valori di riferimento sono quelli di prima.
 - Metà Python non ripetuta: il modello non è cambiato (20 controlli superati lo stesso giorno, prima della modifica).
+
+# Colore della pelle: contatto, sangue e lividi (2026-12-25)
+
+L'utente, con l'opacità della pelle al 100%: "le punte delle dita diventano subito bianche come toccano una superficie",
+e in generale colori di pelle e lividi gestiti male. Riprodotto anche su `main`. Le cause erano tre, tutte nel disegno:
+- il circuito ha un solo volume di sangue per zona, e la pelle prendeva quel colore su tutta la zona. Un polpastrello
+  appoggiato (14–25% del sangue) diventava chiaro anche sul dorso, con un bordo netto verso la falange media;
+- il colore "senza sangue" era quasi bianco (f2e4da). La pelle senza sangue resta giallastra, per melanina e derma;
+- congestione, cianosi e lividi erano mescole verso viola accesi, e la contusione tingeva tutto il polpastrello.
+
+**Ora** (`main.js`, più `freeVolume` in `blood.js`; circuito e fisica non cambiano):
+- **Colore come assorbimento** (Beer–Lambert): colore a riposo × exp(−k (v − 1)), con v il sangue rispetto al riposo. k
+  viene dalla differenza tra il tono a riposo (CIELAB 73,5; 17; 21) e lo stesso senza sangue (77,5; 8; 21). Il sangue
+  che ristagna assorbe di più nel rosso e la pelle vira al grigio-malva.
+- **Pallore solo dove si preme.** Una maschera per vertice segna l'area di contatto (la stessa usata per la pressione,
+  Delhaye 2014). Il resto della zona tiene il volume che il letto avrebbe senza pressione, con la sua costante di
+  tempo. Al rilascio la chiazza resta finché il letto non si è riempito.
+- **Zone sfumate** su circa 5 mm invece di bordi netti.
+- **Lividi** come sangue fuori dai vasi: assorbimento in più, rosso-violaceo (CIELAB 45; 24; 6), bordo irregolare.
+  Premere non li sbianca. Anche la contusione del polpastrello sta nel punto di contatto.
+- Con la pelle opaca i polpastrelli deformabili non si disegnano: schiacciati, uscivano dalla pelle come macchie di un
+  altro colore.
+
+**Stime:** il colore senza sangue, l'assorbimento in più del sangue venoso e il colore del livido. Per la mano non ho
+trovato valori misurati; lo studio su 21 lividi del Tohoku J Exp Med 220:171 dà solo i tempi (minimo di luminosità del livido a circa 39 ore, giallo a
+circa 5 giorni).
+
+**Costo:** la sincronizzazione del disegno passa da 0,9 a 2,5 ms a fotogramma (Chromium nel cloud, senza scheda grafica).
+
+**Non fatto:** l'unghia (sbianca in punta e arrossa al centro quando si preme, come negli studi di Mascaro sulle immagini dell'unghia), il colore del livido nel
+tempo, il gonfiore. La regressione non controlla i colori: giudicati su immagini.

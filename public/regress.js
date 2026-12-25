@@ -143,7 +143,7 @@ async function fatigueChecks(a) {
 // The review found the capillary volume and the hyperaemia debt building up (rest drift to 113 % of the flow, the pulp
 // at 185 % of its blood after 4 refill presses). Numbers only; regress.py checks them against fixed ranges
 async function bloodChecks(net) {
-  const { Blood } = await import('./blood.js?v=3');
+  const { Blood } = await import('./blood.js?v=4');
   const DT = 0.004, beat = 60 / 72, nb = Math.round(beat / DT);
   const b = new Blood(net); b.init();
   for (let k = 0; k < 750; k++) b.step(DT);
