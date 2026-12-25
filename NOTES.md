@@ -1985,3 +1985,71 @@ errori da una volta all'altra.
   abduzione del modello (±0,26 rad) e atterrano 6–13 mm verso il pollice. Poi i passaggi veloci del quarto dito e le scale, dove manca il
   passaggio del pollice.
 - La pagina suona ancora gli studi fatti con `HANDS[1]` e `HANDS[2]`. Regressione della pagina principale non eseguita: nessun suo file è cambiato.
+
+## Sessanta brani: perché lo studio migliora (2026-12-25, l'utente: "falli studiare e impara dallo studio … quale è il pattern di miglioramento")
+
+75 file MIDI di brani per pianoforte (non nel repo): 60 da studiare, 15 messi da parte per l'esame prima di cominciare. Dei brani si
+usano i primi 8 secondi, rallentati dove servono più di 8 attacchi al secondo in una mano. `node tools/piano_course.mjs practise <cartella>` li studia e
+scrive ogni esecuzione. I numeri sono errori (note mancate + note di troppo) ogni 100 note, a prima vista.
+
+**Gli schemi.** Le correzioni che lo studio trova valgono per quel passaggio (sezione precedente); quello che si ripete è la posa della mano:
+
+1. **Pollice di traverso** (`HANDS[3]`, sezione precedente).
+2. **Tasti bianchi e neri insieme.** Con note dello stesso colore gli errori erano pochi, con colori misti 40–170 ogni 100 note: la mano avanzava
+   per suonare il nero a metà tasto e le dita sui bianchi finivano fra i neri. Ora, se la stessa mano ha un bianco e un nero entro 0,35 s, il nero si suona vicino
+   al bordo (`front`) e il bianco un po' più in dentro (`deepF`). Sui 18 brani peggiori: da 44,7 a 33,8.
+3. **Dita in ritardo sul braccio.** Durante uno spostamento il dito puntava già al tasto lontano, arrivava al limite di abduzione dalla
+   parte sbagliata e atterrava 10–20 mm di lato. Ora in volo prende nella mano il posto che avrà all'arrivo, fino a 30 ms prima del tasto (`shape`).
+   Stessi 18 brani: da 33,8 a 26,0.
+4. **Velocità.** Gli intervalli sotto 0,15 s sono il 16 % delle note e il 34 % degli errori, e lo studio li toglie meno degli altri (39,7 → 33,5; oltre 0,4 s: 10,5 → 6,6).
+   Le stesse 707 note dei 18 brani peggiori: al massimo 8 attacchi al secondo in una mano 23,5; 6 al secondo 22,8; 4 al secondo 14,9. Non corretto: è un
+   limite di queste mani, e la pagina lo dice già sopra gli 8 al secondo.
+
+**Che cosa dice la didattica** (l'utente: "studiare anche insegnamenti di pianoforte su come va tenuta la mano"). Indicazioni provate una alla volta
+sui 18 brani peggiori (707 note, di partenza 26,0), con valori STIMATI:
+
+| Indicazione | Fonte | Risultato |
+|---|---|---|
+| Dita più alte nei passaggi veloci | Dalla Bella e Palmer 2011, PLoS ONE 6(6) e20518: l'alzata cresce con il tempo | +6 mm: 23,5; +12 mm: 24,6. Tenuta (`quick`, 6 mm) |
+| Polso che si allinea al dito che suona | Chang, *Fundamentals of Piano Practice*, III.4 | ±0,1 rad: 36,6 e 46,8. Scartata |
+| Avambraccio che ruota verso il dito | Chang, III.4 | 0,1 rad: 34,2; nel verso opposto 25,0, nel rumore. Scartata |
+| Dita distese sui tasti neri | Chang, III.4 | un po': 26,0; molto: 32,8. Scartata |
+| Palmo inclinato in su o in giù (polso basso o alto) | i maestri in Brower, *Piano Mastery* (1915), non concordano | ±0,08 rad: 27,6 e 29,1. Scartata |
+| Mano più alta sui tasti neri | prova nostra | +6 mm: 31,8; −4 mm: 25,5, ma sui 60 brani peggiora. Scartata |
+
+Lo scarto non vuol dire che i maestri abbiano torto: qui il polso gira in 80 ms insieme al braccio e le dita devono compensare. Un gesto più lento e
+preparato non è stato provato.
+
+**Tutti i 60 brani** (2.849 note, una esecuzione): da 25,0 a 18,3 con gli schemi 2 e 3, a 17,4 con le dita più alte: quest'ultimo guadagno è
+piccolo, vicino al caso. **Lo studio** (due giri per brano, prima di `quick`) porta la media delle prime esecuzioni da 18,5 a 14,2.
+
+**Esame** sui 15 brani tenuti da parte, 6 esecuzioni ciascuno, a prima vista:
+
+| Brano | Note | Pollice raddrizzato (5ca7a72) | Mani nuove (`HANDS[4]`) |
+|---|---|---|---|
+| Träumerei | 30 | 113,3 | 102,2 |
+| Schubert, Improvviso op. 90 n. 4 | 76 | 93,2 | 83,6 |
+| Schubert, Marcia militare | 125 | 83,7 | 72,4 |
+| Rachmaninov, Preludio in do diesis minore | 18 | 62,0 | 28,7 |
+| Debussy, Arabesque n. 2 | 69 | 39,9 | 50,0 |
+| Chopin, Notturno op. 27 n. 2 | 31 | 37,1 | 8,1 |
+| Pineapple Rag | 82 | 31,7 | 20,3 |
+| Chopin, Preludio n. 6 | 31 | 24,7 | 3,2 |
+| Sonata Patetica, primo tempo | 42 | 22,6 | 15,9 |
+| Burgmüller, Candeur | 52 | 15,1 | 8,7 |
+| Fantaisie-Impromptu | 26 | 12,2 | 5,1 |
+| Sonata facile, terzo tempo | 77 | 8,2 | 8,9 |
+| Gnossienne n. 3 | 26 | 5,1 | 7,7 |
+| Sul bel Danubio blu | 33 | 0,5 | 0,5 |
+| Minuetto in sol | 31 | 0,0 | 0,0 |
+| **Tutti (749 note × 6)** | **749** | **42,9** | **35,5** |
+| Media dei brani | | 36,6 | 27,7 |
+
+Dieci brani migliorano, tre peggiorano, due sono uguali. Tre brani fanno oltre metà degli errori e restano fuori portata: sono i prossimi da guardare
+(da quel momento non valgono più come esame).
+
+- `HANDS[4]` raccoglie tutto; gli studi fatti con `HANDS[1–3]` suonano identici a prima (controllo su due brani).
+- **Da fare:** le due mani nello stesso registro (Clair de lune: si urtano e il braccio resta indietro di 25–30 mm), pollice nei salti veloci,
+  accordi larghi, passaggio del pollice, pedale. Regressione della pagina principale non eseguita: nessun suo file è cambiato.
+- Le prime prove delle indicazioni sono state rifatte: lo strumento lasciava attiva ogni impostazione in quella dopo. Alcune regolazioni scartate prima
+  di accorgersene (`early`, `move`, `free`, `hover` da sole) non sono state tutte ripetute; `move`, `free` e `hover` sì, insieme a `quick`, senza guadagno.

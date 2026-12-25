@@ -28,13 +28,15 @@ const WRIST = ['pro_sup_r', 'deviation_r', 'flexion_r'];
 // Set 4, from studying 60 pieces (NOTES.md, "Sessanta brani"): the hand stays put when black and white keys come together, and is ready before it lands.
 //   mixT: s, two notes of a hand this close count as together; front, frontT: m, how far in fingers and thumb then play a black key (near its
 //   front edge) instead of its middle; inMix: as inT, then; deepF: as deep, for the fingers; shape: s before the keystroke when the finger
-//   stops taking its place in the hand (while the arm is still travelling) and aims at the key itself. All found by trial (ESTIMATES).
+//   stops taking its place in the hand (while the arm is still travelling) and aims at the key itself; quick: m, fingers lifted
+//   higher, up to this much, before notes that follow another of the hand by less than 0.25 s (pianists lift more at fast tempi: Dalla Bella
+//   & Palmer 2011, PMC3121738). All found by trial (ESTIMATES).
 export const HAND = 4;               // the set in use for new pieces
 export const HANDS = {
   1: { nat: { 1: 2, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: Object.fromEntries(Object.entries({ 1: [20, 54], 2: [2, 29], 3: [-12, 14], 4: [-28, -4], 5: [-35, -12] }).map(([f, r]) => [f, [r, r]])), out: 0, par: { smooth: 10 } },
   2: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3 } },
   3: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3, along: 3, firmT: 3, sideT: 5, deep: 0.044, inT: 0.02, inMix: 0.02 } },
-  4: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3, along: 3, firmT: 3, sideT: 5, deep: 0.044, inT: 0.02, inMix: 0, deepF: 0.044, front: 0.062, shape: 0.03 } } };
+  4: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3, along: 3, firmT: 3, sideT: 5, deep: 0.044, inT: 0.02, inMix: 0, deepF: 0.044, front: 0.062, shape: 0.03, quick: 0.006 } } };
 const POSE = { 1: [-0.1, 0.35, -0.1, -0.15], 2: [0.5, 0.05, 0.7, 0.35], 3: [0.5, 0, 0.75, 0.35], 4: [0.5, 0, 0.75, 0.35], 5: [0.45, -0.05, 0.6, 0.3] };
 const ELBOW_Y = -0.0074;            // m, right elbow from the hand's middle line in duo.xml's neutral posture
 const SHOULDER = 0.19;             // m from the middle of the body to the shoulder, as in tools/compose_piano.py
@@ -57,7 +59,7 @@ export class Player {
     this.jacR = new mj.DoubleBuffer(3 * model.nv);
     mj.mj_forward(model, data);
     this.hands = ['R', 'L'].map((s, h) => this.buildHand(s, h, nmus));
-    this.par = { kp: 1200, kt: 0.15, kd: 0.03, hover: 0.018, rel: 0.08, hold: 0.6, lam: 2e-5, pull: 0.5, kx: 350, bx: 3, fmax: 6, room: 1, smooth: 10, arc: 0.4, clear: 1, idle: 0.012, early: -0.015, stay: 0.02, away: 0.003, aim: 0.6, off: 0.24, gap: 0, xin: 0.008, xroom: 0.012, kpa: 600, kta: 200, kda: 0.05, ki: 1000, ahead: 0.002, att: 0.01, kw: 4, move: 0.08, lead: 0.006, arc0: 0.02, ff: 1, ffa: 0.7, lax: 20, set: 0.2, keep: 0.5, within: 1, margin: 4, slip: 0, mlead: 0.005, free: 0.03, wq: [1, 1, 1], side: 0.02, hand: HAND, along: 0, firmT: 1, sideT: 1, inT: 0, deep: 0, deepF: 0, front: 0, frontT: 0.062, shape: 0, inMix: 0, mixT: 0.35,  drop: 0.003, firm: 2, back: 0.4 };
+    this.par = { kp: 1200, kt: 0.15, kd: 0.03, hover: 0.018, rel: 0.08, hold: 0.6, lam: 2e-5, pull: 0.5, kx: 350, bx: 3, fmax: 6, room: 1, smooth: 10, arc: 0.4, clear: 1, idle: 0.012, early: -0.015, stay: 0.02, away: 0.003, aim: 0.6, off: 0.24, gap: 0, xin: 0.008, xroom: 0.012, kpa: 600, kta: 200, kda: 0.05, ki: 1000, ahead: 0.002, att: 0.01, kw: 4, move: 0.08, lead: 0.006, arc0: 0.02, ff: 1, ffa: 0.7, lax: 20, set: 0.2, keep: 0.5, within: 1, margin: 4, slip: 0, mlead: 0.005, free: 0.03, wq: [1, 1, 1], side: 0.02, hand: HAND, along: 0, firmT: 1, sideT: 1, inT: 0, deep: 0, deepF: 0, front: 0, frontT: 0.062, shape: 0, quick: 0, inMix: 0, mixT: 0.35,  drop: 0.003, firm: 2, back: 0.4 };
     this.now = this.par; this.notes = []; this.fix = new Map(); this.best = new Map(); this.time0 = 0;
   }
   buildHand(s, h, nmus) {
@@ -93,7 +95,7 @@ export class Player {
       }
       // arm: at each onset the hand sits where its playing fingers are over their keys (five-finger span)
       H.way = [];
-      for (const n of mine) { n.mix = mine.some((m) => m.k.black !== n.k.black && Math.abs(m.t - n.t) < P.mixT); n.px = !n.k.black ? PX[n.finger] + BACK : n.mix && P.front ? Math.min(PXB[n.finger], n.finger === 1 ? P.frontT : P.front) : PXB[n.finger]; }
+      for (const n of mine) { n.rest = n.t - mine.reduce((a, m) => (m.t < n.t - 0.02 ? Math.max(a, m.t) : a), -9); n.mix = mine.some((m) => m.k.black !== n.k.black && Math.abs(m.t - n.t) < P.mixT); n.px = !n.k.black ? PX[n.finger] + BACK : n.mix && P.front ? Math.min(PXB[n.finger], n.finger === 1 ? P.frontT : P.front) : PXB[n.finger]; }
       for (const n of mine) {
         let w = H.way.at(-1);
         if (!w || n.t - w.t > 0.02) H.way.push(w = { t: n.t, t0: n.t0, ys: [], ns: [], black: 0 });
@@ -179,7 +181,7 @@ export class Player {
       return o;
     }
     let h = P.hover;                                       // height over the key: up after the last note, down before the next
-    if (n) { h += n.up; h += (P.gap - h) * ease((t - n.t0 + 0.08) / 0.07); }
+    if (n) { h += n.up + P.quick * Math.max(0, 1 - n.rest / 0.25); h += (P.gap - h) * ease((t - n.t0 + 0.08) / 0.07); }
     if (prev) {
       const s = spot(prev), end = near ? Math.max(Math.min(n.t0 - 0.06, prev.t1 + 0.28), prev.t1 + 0.06) : prev.t1 + 0.28, u = ease((t - prev.t1 - P.side) / Math.max(0.03, end - prev.t1 - P.side));
       go(s, 1 - u); h = -this.cfg.dip + (h + this.cfg.dip) * ease((t - prev.t1) / P.rel);

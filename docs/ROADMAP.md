@@ -83,7 +83,10 @@ sight: 99 % of the notes and 5-10 wrong keys; after 6-8 minutes of practice 1-3 
 went from 19.8 to 12.2 per 100 notes, nearly all from measuring where each finger presses only its own key; the network improved rhythm
 (28 to 20 ms) and loudness, not wrong keys. After practice, wrong keys are about as many as with the old hand measures. Learning from the
 corrections of practice did not generalise, but looking at why they were needed did: the thumb lay across the keys. Straightened
-(`HANDS[3]`): 18.5 to 12.1 errors per 100 notes at sight. Next: chords (open hand), thumb-under, octaves, pedal.
+(`HANDS[3]`): 18.5 to 12.1 errors per 100 notes at sight. Then 60 more pieces were studied (`practise` mode) and advice from piano teaching
+and from measurements on pianists was tried (`HANDS[4]`: black keys near their edge when mixed with white ones, hand shaped before it lands, fingers
+lifted more in fast notes): on 15 pieces never used before, 42.9 to 35.5 errors per 100 notes. Next: speed (half the tempo removes a third of the
+errors), both hands in the same register, wide chords, thumb-under, pedal.
 
 ## Open items
 
