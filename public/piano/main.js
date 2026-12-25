@@ -6,9 +6,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import loadMujoco from '../vendor/mujoco/mujoco.js';
-import { Player } from './player.js?v=1';
+import { Player } from './player.js?v=2';
 import { Action } from './action.js?v=1';
-import { SCORES, toNotes, fiveFinger } from './scores.js?v=1';
+import { SCORES, toNotes, fiveFinger } from './scores.js?v=2';
 
 const $ = (id) => document.getElementById(id), num = (v, d = 0) => v.toFixed(d).replace('.', ',');
 const FPS = 60, LIST = { ...SCORES, five: fiveFinger(5) };

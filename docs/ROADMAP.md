@@ -66,8 +66,8 @@ recovery fed by each muscle's blood supply; no recovery under an occluding cuff,
 ischaemic motor nerve block after 30–46 min (Hofmeijer 2013). Endurance test in the page.
 
 **2026-12-25 — piano study (branch only).** `public/piano/`: 88 physical keys, two mirrored hands driven by their muscles,
-string-and-hammer sound without samples. Plays "Ode to Joy" with both hands (78 of 78 notes, 2 extra); black keys and leaps
-("Für Elise") do not work well yet. Open: own project or not, arm model, a planner or learning for harder scores.
+string-and-hammer sound without samples. Plays "Ode to Joy" with both hands (78 of 78 notes, none extra) and the
+opening of "Für Elise" (25 of 26, 4 extra); wide left-hand leaps still fail. Open: own project or not, arm model, a planner or learning for harder scores.
 
 ## Open items
 

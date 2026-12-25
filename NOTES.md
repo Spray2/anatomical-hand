@@ -1550,3 +1550,30 @@ ramo `claude/project-thread-mu6kxm`, in `public/piano/` (pagina `/piano/`), senz
 - **Limiti.** Per Elisa non è suonata bene: tasti neri, salti e diteggiatura passano da un percorso troppo semplice. Il
   mignolo apre solo 15°. Niente passaggio del pollice, diteggiatura a mano, niente MIDI.
 - **Costo.** Circa 1× il tempo reale in Node nel cloud: la pagina calcola prima il brano, poi lo suona.
+
+## Tasti neri e salti (2026-12-25, l'utente: "ok")
+
+Prova: l'inizio di Per Elisa. Per le note di troppo si è guardato quale dito toccava il tasto: quasi sempre il pollice o il
+mignolo appoggiato sul bordo (il polpastrello è largo 14 mm su un tasto di 22,5: bastano 4 mm di errore), con il braccio
+in ritardo perché inseguiva ogni nota.
+
+- **Braccio:** percorso più corto entro lo spazio che le dita coprono di lato (`ROOM`, stima: 3–12 mm), non più un
+  punto esatto per nota; si alza sui salti; con poco tempo arriva durante il colpo, altrimenti prima.
+- **Dita:** a riposo più alte, sopra i tasti neri se ne hanno uno sotto; lasciano prima il tasto se il successivo è un altro.
+- **Studio (`learn`):** si corregge anche il punto di appoggio, e una nota vicina suonata per errore lo allontana. Prima le
+  correzioni a volte peggioravano con le ripetizioni (Inno: 63 note su 78 alla sesta). Ora ogni nota tiene il suo risultato
+  migliore; se una modifica peggiora si torna indietro con un passo dimezzato.
+- **Diteggiatura:** corretti tre gruppi di Per Elisa (in uno, due note diverse di fila con lo stesso dito).
+
+| Prova | Prima | Ora |
+|---|---|---|
+| Per Elisa, 26 note a 4 al secondo | 23 giuste, 17 di troppo (F1 0,70) | 25 giuste, 4 di troppo (F1 0,91), migliore di 9 esecuzioni |
+| Inno alla gioia, 78 note | 78 giuste, 2 di troppo | 78 giuste, 0 di troppo, 17 ms, 2,4 dB (terza esecuzione) |
+| Cinque dita, 8 note/s | 48 su 50 | 50 su 50, 10 ms (seconda esecuzione) |
+
+- **Ripetibilità** (correzioni salvate, anticipi variati a caso di ±1 ms): Inno 78 + 0 in 6 prove su 6; Per Elisa 24–25
+  giuste e 3–5 di troppo in 10 prove. La pagina dà gli stessi risultati di Node.
+- **Cosa resta.** Il salto della sinistra Mi2–Mi3–Sol#3 (circa 107 mm di braccio in 0,25 s): il Sol#3 manca e il Mi3
+  arriva 111 ms tardi. A 42 battute invece di 60 il risultato è lo stesso (F1 0,91): il limite è il gesto, non solo la
+  velocità. Mancano rotazione dell'avambraccio, apertura vera del mignolo e pedale.
+- La dinamica non cambia: massimo 2,3 m/s al martelletto.
