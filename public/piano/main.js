@@ -7,8 +7,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import loadMujoco from '../vendor/mujoco/mujoco.js';
-import { loadModel } from './stage.js?v=2';
-import { BUILTIN, prepare, canExpress, studiesOf, label, borrow } from './pieces.js?v=1';
+import { loadModel } from './stage.js?v=3';
+import { BUILTIN, prepare, canExpress, studiesOf, label, borrow } from './pieces.js?v=2';
+import { HAND } from './player.js?v=7';
 import { parseMidi } from './midi.js?v=2';
 import { study, mistakes, mark } from './study.js?v=1';
 
@@ -94,7 +95,7 @@ function draw(f, glow = {}) {
 // ---------------------------------------------------------------- workers
 class Lane {                                                         // one worker, one job at a time
   constructor() {
-    this.w = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' }); this.calls = new Map(); this.ids = 0;
+    this.w = new Worker(new URL('./worker.js?v=4', import.meta.url), { type: 'module' }); this.calls = new Map(); this.ids = 0;
     this.ready = new Promise((ok, no) => {
       this.w.onmessage = ({ data: m }) => {
         if (m.ready) return ok(this);
@@ -119,9 +120,9 @@ const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(mine)); fu
 const pieces = BUILTIN;
 let piece = null, take = null;                                       // the notes of the chosen piece at the chosen speed and length; the performance
 const chosen = () => pieces[$('score').value] ?? mine.pieces[$('score').value];
-const settings = (expression) => ({ speed: Number($('speed').value) / 100, max: Number($('max').value) || Infinity, expression, hand: 2 });
+const settings = (expression) => ({ speed: Number($('speed').value) / 100, max: Number($('max').value) || Infinity, expression, hand: HAND });
 const studied = (id) => mine.fix[id]?.fix ?? Object.values(saved).find((s) => s.id === id)?.fix ?? null;
-let versions = {};                                                   // main: as the hands play now; old: a study made with the first measures of the hand
+let versions = {};                                                   // main: as the hands play now; old: a study made with an earlier set of HANDS
 function version(p, set) {
   let a = prepare(p, cfg, set), fix = studied(a.id);
   if (!fix) {                                                        // a shorter part may have been studied at this speed
@@ -132,7 +133,7 @@ function version(p, set) {
 }
 function choose() {
   const p = chosen(), set = settings($('express').checked && canExpress(p)); versions = { main: version(p, set) }; take = null;
-  { const old = version(p, { ...set, expression: false, hand: 1 }); if (old.fix) versions.old = old; }
+  for (let hand = HAND - 1; hand >= 1 && !versions.old; hand--) { const old = version(p, { ...set, expression: set.expression && hand > 1, hand }); if (old.fix) versions.old = old; }
   const o = $('ready').options; o[0].disabled = !versions.main.fix; o[1].disabled = o[1].hidden = !versions.old; $('ready').value = versions.main.fix ? 'study' : versions.old ? 'old' : 'course';
   piece = $('ready').value === 'old' ? versions.old : versions.main; const a = piece;
   for (const h of 'RL') { const ys = a.notes.filter((n) => n.hand === h).map((n) => cfg.keys.find((k) => k.midi === n.midi).y); if (ys.length) centre[h] = ys.reduce((x, y) => x + y, 0) / ys.length; }

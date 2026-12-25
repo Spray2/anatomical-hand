@@ -1947,3 +1947,41 @@ una griglia a mano, scelto dentro una zona di valori vicini tutti senza errori.
 I tempi di studio dei primi quattro non sono identici (Per Elisa e Inno di prima avevano uno studio diverso, con molte più prove); nell'ultimo sì, ma è
 un solo brano e un solo tentativo. Quindi: a prima vista meno errori, dopo lo studio stessi errori con ritmo e intensità migliori. I brani
 pronti possono usare le une o le altre misure (`practice.json`, `id` con o senza `-2`); la pagina sceglie da sola.
+
+## Imparare dalle correzioni: il pollice coricato (2026-12-25, l'utente: "procedi")
+
+L'idea era insegnare alla rete le correzioni riuscite dello studio. `node tools/piano_course.mjs gather` suona ogni esercizio 4–5 volte con
+correzioni casuali e scrive tutto; `python tools/piano_learn.py` impara da lì.
+
+- **Schema trovato: il pollice.** Nei primi 48 esercizi (238 esecuzioni) il pollice sui tasti bianchi aveva 40 note di troppo ogni 100, più di
+  metà del totale, e nessuna correzione di pochi millimetri cambiava molto. Causa, dai contatti: l'ultima falange stava a circa 45° di
+  traverso e il polpastrello (ellissoide di 34 × 14 mm) copre allora 25 mm, più di un tasto (23,5). Ruotare tutto il polso peggiora.
+- **Correzione (`HANDS[3]`):** la falange si orienta lungo il tasto (`along`, nel grado di libertà che la posizione della punta lascia al
+  pollice); giunti del pollice 3 volte più rigidi e forza laterale 5 volte (`firmT`, `sideT`), sempre prodotte dai muscoli entro
+  0–1; con la mano avanti per un tasto nero il pollice suona il bianco più in dentro (`deep`, prima atterrava 30–40 mm oltre il punto
+  voluto); su un tasto nero il braccio avanza 2 cm in più (`inT`, prima il pollice restava corto di 25–30 mm). Valori trovati provando su esercizi
+  diversi da quelli d'esame: STIME. Pollice sui bianchi: da 40,1 a 4,7 note di troppo ogni 100 note.
+- **La rete non impara a evitare i tasti sbagliati, e ora si sa perché.** Su 32 esercizi tenuti da parte la situazione della nota spiega il 19 % della
+  varianza degli errori; aggiungendo le correzioni della nota e delle vicine non si spiega niente di più (0,1778 contro 0,1762). Quello
+  che lo studio trova vale per quel passaggio, non per il successivo. Le cause ripetute vanno cercate nella posa della mano.
+- **Ritmo e intensità** riallenati sulla mano nuova dai valori misurati (162 esercizi, 19.161 note): 14 secondi di calcolo.
+
+**Esame** a prima vista, 6 esecuzioni per brano con gli stessi ±1 ms; errori ogni 100 note. Tre esecuzioni non bastavano: la stessa fuga va da 8 a 32
+errori da una volta all'altra.
+
+| Brano | Versione 8d245aa | Pollice raddrizzato |
+|---|---|---|
+| Inno alla gioia | 2,6 | 0,0 |
+| Per Elisa | 10,3 | 5,8 |
+| Minuetto di Petzold | 6,3 | 7,6 |
+| Preludio in do, inizio | 18,2 | 7,3 |
+| BWV 846 da file, 0–20 s | 19,3 | 12,2 |
+| BWV 846, 60–80 s (mai usato prima) | 12,3 | 8,3 |
+| Fuga BWV 846, 111–131 s | 17,5 | 15,4 |
+| Fuga BWV 846, 160–180 s (mai usato prima) | 41,7 | 24,9 |
+| **Tutti (733 note)** | **18,5** | **12,1** |
+
+- **Dove sbaglia ancora** (esercizi): accordi e terze, 15–30 note di troppo ogni 100 anche lenti: a mano aperta indice e mignolo sono al limite di
+  abduzione del modello (±0,26 rad) e atterrano 6–13 mm verso il pollice. Poi i passaggi veloci del quarto dito e le scale, dove manca il
+  passaggio del pollice.
+- La pagina suona ancora gli studi fatti con `HANDS[1]` e `HANDS[2]`. Regressione della pagina principale non eseguita: nessun suo file è cambiato.

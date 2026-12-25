@@ -3,6 +3,7 @@
 // note tells the network which way to move for notes in the same situation (antithetic evolution strategies, one estimate per
 // note; Salimans et al. 2017, arXiv 1703.03864). Rhythm, loudness and landing errors are measured, so they are learnt directly.
 // Usage: node tools/piano_course.mjs train <minutes> [--from file] [--out file] [--seed 1] [--lr 0.003] [--sigma 1] [--batch 8]
+//        node tools/piano_course.mjs gather <minutes> [--from file] [--out file.jsonl] [--batch 5]: performances for tools/piano_learn.mjs
 //        node tools/piano_course.mjs exam [weights file] [--times 4]        no file: at sight without the course
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +59,22 @@ if (!isMainThread) {
   };
 
   if (mode === 'exam') await exam(arg ? load(arg) : {});
+  else if (mode === 'gather') {
+    // many exercises, each played once as the course says and then with changes of every size: one line per performance, for tools/piano_learn.mjs
+    const start = Date.now(), net = load(from || `${PUB}piano/course.json`), file = fs.createWriteStream(out, { flags: 'a' }), r3 = (x) => Math.round(x * 1e3) / 1e3; let no = 1e4 * seed0, plays = 0, wrong = 0, N = 0;
+    const one = async () => {
+      while (Date.now() - start < 60000 * Number(arg)) {
+        const e = no++, notes = arrange(exercise(e).tracks, cfg).notes;
+        await Promise.all(Array.from({ length: batch }, async (_, k) => {
+          const size = k ? sigma * [0.5, 1, 1.6][k % 3] : 0, few = k % 2 ? 1 : 0.35, eps = notes.map(() => TRY.map((s) => (rnd() < few ? s * size * gauss() : 0)));      // all notes a little, or few of them
+          const { X, ys, r } = await play({ notes, ...net, eps, jitter: shake(notes) }), w = notes.map(() => [0, 0]); for (const x of r.wrong) { if (x.prev >= 0) w[x.prev][0]++; if (x.next >= 0) w[x.next][1]++; }
+          if (!k) { wrong += r.notes - r.hit + r.extra; N += r.notes; } plays++;
+          file.write(JSON.stringify({ e, k, wrong: r.wrong.map((x) => [x.prev, x.next, x.held ? 1 : 0, x.side ?? 0, x.nside ?? 0]), notes: notes.map((n, i) => [n.hand === 'R' ? 1 : 0, r3(n.t), r3(n.dur), n.finger, n.midi]), x: X.map((x) => [...x].map(r3)), y: ys.map((y) => [...y].map(r3)), dt: r.rows.map((q) => (q.dt === null ? null : r3(q.dt * 1000))), r: r.rows.map((q) => (q.r ? r3(q.r) : null)) }) + '\n');
+        }));
+      }
+    };
+    await Promise.all(Array.from({ length: lanes }, one)); await new Promise((ok) => file.end(ok)); console.log(`${no - 1e4 * seed0} exercises, ${plays} performances; as the course says: ${(100 * wrong / N).toFixed(1)} errors per 100 notes (${N} notes)`);
+  }
   else {
     const start = Date.now(), minutes = Number(arg); let net, m, v, step = 0, no = 1e4 * seed0, avg = null;
     if (from) { const f = load(from); net = new Net((await play({ notes: EXAM.elise })).X[0].length, f.hidden, f.weights); } else { const X = (await play({ notes: EXAM.elise })).X; net = new Net(X[0].length, 32); console.log(`${X[0].length} inputs, ${net.size} weights`); }

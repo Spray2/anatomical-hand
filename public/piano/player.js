@@ -21,9 +21,15 @@ const WRIST = ['pro_sup_r', 'deviation_r', 'flexion_r'];
 // presses its key and no other: [white, black], every 6 mm on every kind of key (NOTES.md, "Corso"). The thumb lies across the keys:
 // closer than about 52 mm its side also presses the next white key. out: m, how much further out than the middle of the key it aims.
 // Set 1 is the first one, from a static reach test that did not look at the neighbours: kept for pieces studied with it.
+// Set 2: windows measured again with the neighbours. Set 3: the thumb's last bone lies along the key instead of across it (45 degrees: its
+// pulp, 34 mm long, reached the next key), held there by more sideways force; when the hand is further in for a black key, the thumb plays white keys further in too.
+//   along: weight of that direction against the place of the tip; firmT, sideT: stiffness of the thumb's joints and sideways force at its tip,
+//   times the other fingers'; deep: m, how far in it may play a white key; inT: m, how much further in the arm goes for a thumb on a black key.
+export const HAND = 3;               // the set in use for new pieces
 export const HANDS = {
   1: { nat: { 1: 2, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: Object.fromEntries(Object.entries({ 1: [20, 54], 2: [2, 29], 3: [-12, 14], 4: [-28, -4], 5: [-35, -12] }).map(([f, r]) => [f, [r, r]])), out: 0, par: { smooth: 10 } },
-  2: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3 } } };
+  2: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3 } },
+  3: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3, along: 3, firmT: 3, sideT: 5, deep: 0.044, inT: 0.02 } } };
 const POSE = { 1: [-0.1, 0.35, -0.1, -0.15], 2: [0.5, 0.05, 0.7, 0.35], 3: [0.5, 0, 0.75, 0.35], 4: [0.5, 0, 0.75, 0.35], 5: [0.45, -0.05, 0.6, 0.3] };
 const ELBOW_Y = -0.0074;            // m, right elbow from the hand's middle line in duo.xml's neutral posture
 const SHOULDER = 0.19;             // m from the middle of the body to the shoulder, as in tools/compose_piano.py
@@ -46,8 +52,8 @@ export class Player {
     this.jacR = new mj.DoubleBuffer(3 * model.nv);
     mj.mj_forward(model, data);
     this.hands = ['R', 'L'].map((s, h) => this.buildHand(s, h, nmus));
-    this.par = { kp: 1200, kt: 0.15, kd: 0.03, hover: 0.018, rel: 0.08, hold: 0.6, lam: 2e-5, pull: 0.5, kx: 350, bx: 3, fmax: 6, room: 1, smooth: 10, arc: 0.4, clear: 1, idle: 0.012, early: -0.015, stay: 0.02, away: 0.003, aim: 0.6, off: 0.24, gap: 0, xin: 0.008, xroom: 0.012, kpa: 600, kta: 200, kda: 0.05, ki: 1000, ahead: 0.002, att: 0.01, kw: 4, move: 0.08, lead: 0.006, arc0: 0.02, ff: 1, ffa: 0.7, lax: 20, set: 0.2, keep: 0.5, within: 1, margin: 4, slip: 0, mlead: 0.005, free: 0.03, wq: [1, 1, 1], side: 0.02, hand: 2, drop: 0.003, firm: 2, back: 0.4 };
-    this.notes = []; this.fix = new Map(); this.best = new Map(); this.time0 = 0;
+    this.par = { kp: 1200, kt: 0.15, kd: 0.03, hover: 0.018, rel: 0.08, hold: 0.6, lam: 2e-5, pull: 0.5, kx: 350, bx: 3, fmax: 6, room: 1, smooth: 10, arc: 0.4, clear: 1, idle: 0.012, early: -0.015, stay: 0.02, away: 0.003, aim: 0.6, off: 0.24, gap: 0, xin: 0.008, xroom: 0.012, kpa: 600, kta: 200, kda: 0.05, ki: 1000, ahead: 0.002, att: 0.01, kw: 4, move: 0.08, lead: 0.006, arc0: 0.02, ff: 1, ffa: 0.7, lax: 20, set: 0.2, keep: 0.5, within: 1, margin: 4, slip: 0, mlead: 0.005, free: 0.03, wq: [1, 1, 1], side: 0.02, hand: HAND, along: 0, firmT: 1, sideT: 1, inT: 0, deep: 0,  drop: 0.003, firm: 2, back: 0.4 };
+    this.now = this.par; this.notes = []; this.fix = new Map(); this.best = new Map(); this.time0 = 0;
   }
   buildHand(s, h, nmus) {
     const m = this.model, J = [], add = (n, kt) => { const j = this.id('JOINT', `${s}_${n}`); J.push({ q: m.jnt_qposadr[j], d: m.jnt_dofadr[j], lo: m.jnt_range[2 * j], hi: m.jnt_range[2 * j + 1], kt }); return J.length - 1; };
@@ -67,7 +73,7 @@ export class Player {
   }
   // ---------------------------------------------------------------- the score becomes fingertip and arm paths
   load(notes, lead = 1.0) {
-    const { nat, reach, out, par } = HANDS[this.par.hand], P = { ...this.par, ...par };
+    const { nat, reach, out, par } = HANDS[this.par.hand], P = this.now = { ...this.par, ...par };
     this.lead = lead; this.notes = notes.map((n, i) => ({ ...n, i, t: n.t + lead }));
     for (const H of this.hands) {
       for (const F of H.fingers) F.notes = [];
@@ -88,7 +94,7 @@ export class Player {
         const y = n.k.y - H.sg * nat[n.finger] * 0.0235; w.ys.push(y); if (n.finger === 5) w.ys.push(y, y);   // the little finger decides
         const off = H.sg * nat[n.finger] * 0.0235, ends = reach[n.finger][n.k.black ? 1 : 0].map((r) => n.k.y - off - P.room * (H.sg * r / 1000 - off));
         w.lo = Math.max(w.lo ?? -9, Math.min(...ends)); w.hi = Math.min(w.hi ?? 9, Math.max(...ends));
-        w.t0 = Math.min(w.t0, n.t0); w.ns.push(n); w.black = Math.max(w.black, n.k.black ? PXB[n.finger] - PX[n.finger] : 0);   // how far in the arm must go: the thumb is short
+        w.t0 = Math.min(w.t0, n.t0); w.ns.push(n); w.black = Math.max(w.black, n.k.black ? PXB[n.finger] - PX[n.finger] + (n.finger === 1 ? P.inT : 0) : 0);   // how far in the arm must go: the thumb is short
       }
       for (const w of H.way) { const shift = w.ns.reduce((a, n) => a + n.arm, 0) / w.ns.length; w.y = w.ys.reduce((a, b) => a + b, 0) / w.ys.length + shift; w.lo += shift; w.hi += shift; if (P.hand > 1 && w.lo > w.hi) w.y = (w.lo + w.hi) / 2; w.x = BACK + Math.max(0, w.black - P.xin); }
       // the fingers can stretch sideways a little, so the arm need not chase every note: the shortest path within that room
@@ -99,6 +105,8 @@ export class Player {
         w.y = w.lo < w.hi ? Math.max(w.lo, Math.min(w.hi, y)) : c[i]; w.x = Math.max(cx[i] - P.xroom, Math.min(cx[i] + P.xroom, x));
       });
       for (const w of H.way) for (const n of w.ns) n.off = H.sg * (n.k.y + n.ay - w.y) * 1000;
+      // when the hand is further in for a black key, the thumb plays white keys further in too (it cannot pull back that far), short of the black ones
+      for (const w of H.way) for (const n of w.ns) n.px = n.k.black ? PXB[n.finger] : n.finger === 1 && P.deep ? Math.max(PX[1] + BACK, Math.min(PX[1] + w.x, P.deep)) : PX[n.finger] + BACK;
       if (!H.way.length) H.way.push({ t: 0, t0: 0, y: H.sg * -0.2, x: BACK });
       // between onsets the arm moves just in time, and the keys are let go before it does (no pedal, no dragging)
       for (let i = 1; i < H.way.length; i++) {
@@ -140,7 +148,7 @@ export class Player {
   overBlack(x, y) { return x + 0.012 > 0.052 && this.cfg.keys.some((k) => k.black && Math.abs(k.y - y) < 0.012); }
   // loud notes: the arm rises a little before the stroke and falls with it, up to P.drop metres each way
   strokeAt(H, t) {
-    const P = this.par; let z = 0; if (!P.drop) return 0;
+    const P = this.now; let z = 0; if (!P.drop) return 0;
     for (const w of H.way) for (const n of w.ns ?? []) {
       const s = t - n.t0, k = Math.min(1, Math.max(0, n.v - 1) / 3); if (!k || s < -0.14 || s > n.T + P.back) continue;
       const u = k * (s < 0 ? ease((s + 0.14) / 0.14) : s < n.T ? 1 - 2 * (s / n.T) ** 2 : -1 + ease((s - n.T) / P.back)); if (Math.abs(u) > Math.abs(z)) z = u;
@@ -149,8 +157,8 @@ export class Player {
   }
   // wanted fingertip position (world), and force on the key (N)
   tipAt(H, F, t, arm) {
-    const N = F.notes, P = this.par, back = arm.x; let i = 0; while (i < N.length && N[i].t1 < t) i++;
-    const n = N[i], prev = N[i - 1], spot = ({ k, ax, ay }) => ({ x: (k.black ? PXB[F.f] : PX[F.f] + BACK) + ax, y: k.y + ay, top: k.top, x0: k.black ? PXB[F.f] : PX[F.f] + BACK, y0: k.y });
+    const N = F.notes, P = this.now, back = arm.x; let i = 0; while (i < N.length && N[i].t1 < t) i++;
+    const n = N[i], prev = N[i - 1], spot = ({ k, ax, ay, px }) => ({ x: px + ax, y: k.y + ay, top: k.top, x0: px, y0: k.y });
     const o = { x: PX[F.f] + back, y: arm.y + H.sg * HANDS[P.hand].nat[F.f] * 0.0235, top: 0, fz: 0 };   // idle place in the hand
     o.top = back > 0.005 || (P.clear && this.overBlack(o.x, o.y)) ? 0.012 : 0;
     const go = (s, u) => { o.x += (s.x - o.x) * u; o.y += (s.y - o.y) * u; o.top += (s.top - o.top) * u; };
@@ -182,7 +190,7 @@ export class Player {
   }
   // ---------------------------------------------------------------- one control tick
   control(t) {
-    const { mj, model: m, data: d, kin, par: P } = this, nv = m.nv;
+    const { mj, model: m, data: d, kin, now: P } = this, nv = m.nv;
     this.sit(t);
     const xs = d.site_xpos, kq = kin.qpos, q = d.qpos, v = d.qvel, ctrl = d.ctrl;
     for (const H of this.hands) {                                    // posture wanted: the arm on its path
@@ -213,7 +221,7 @@ export class Player {
     const Ma = this.mul.GetView(), bias = d.qfrc_bias, pas = d.qfrc_passive;
     for (const H of this.hands) {
       const tau = new Float64Array(H.J.length), tm = H.motors.map((c) => Ma[c.d] + bias[c.d] - pas[c.d] + P.kta * (c.qd - q[c.q] + P.kda * (c.w - v[c.d])) + (c.int = Math.max(-6, Math.min(6, c.int + P.ki * CTRL * (c.qd - q[c.q])))));   // N·m; the slow term takes up the weight on the keys
-      H.J.forEach((J, r) => { tau[r] = Ma[J.d] + bias[J.d] - pas[J.d] + (r > 2 ? P.kt : P.kw) * J.kt * (H.qd[r] - q[J.q] + P.kd * (J.w - v[J.d])); });
+      H.J.forEach((J, r) => { tau[r] = Ma[J.d] + bias[J.d] - pas[J.d] + (r > 2 ? (r < 7 ? P.firmT : 1) * P.kt : P.kw) * J.kt * (H.qd[r] - q[J.q] + P.kd * (J.w - v[J.d])); });
       // fingertip spring toward its path (N/m), plus the force the key needs: tau = J' F, wrist included for the latter
       for (const F of H.fingers) {
         mj.mj_jacSite(m, d, this.jac, null, F.site); const V = this.jac.GetView(), p = 3 * F.site, g = F.goal, low = this.lowest(F, d);
@@ -224,7 +232,7 @@ export class Player {
           f[k] = Math.max(-P.fmax, Math.min(P.fmax, P.kx * e[k] + P.bx * (w - vk)));
         }
         F.prevGoal = [g.x, g.y, g.z];
-        for (const r of F.J) tau[r] += V[H.J[r].d] * f[0] * 0.5 * (1 - (g.loose ?? 0)) + V[nv + H.J[r].d] * f[1] + V[2 * nv + H.J[r].d] * f[2];
+        for (const r of F.J) tau[r] += V[H.J[r].d] * f[0] * 0.5 * (1 - (g.loose ?? 0)) + V[nv + H.J[r].d] * f[1] * (F.f === 1 ? P.sideT : 1) + V[2 * nv + H.J[r].d] * f[2];
         if (g.fz) for (const r of [...H.wrist, ...F.J]) tau[r] -= V[2 * nv + H.J[r].d] * g.fz;
         if (g.fz) H.motors.forEach((c, i) => { tm[i] -= V[2 * nv + c.d] * g.fz; });
       }
@@ -279,7 +287,7 @@ export class Player {
   }
   ik(H, F, sx, kq) {
     const { mj, model: m, kin } = this, nv = m.nv, p = 3 * F.site, g = F.goal;
-    mj.mj_jacSite(m, kin, this.jac, null, F.site); const V = this.jac.GetView();
+    const turn = F.f === 1 && this.now.along > 0; mj.mj_jacSite(m, kin, this.jac, turn ? this.jacR : null, F.site); const V = this.jac.GetView();
     const e = [g.x - sx[p], g.y - sx[p + 1], g.z + F.low - sx[p + 2]], n = F.J.length;
     const A = Array.from({ length: n }, () => new Float64Array(n + 1)), lz = g.loose ?? 0, lam = this.par.lam * (1 + (this.par.lax - 1) * lz), W = [0.3 * (1 - lz), 1, 1], pose = POSE[F.f];
     for (let a = 0; a < n; a++) {
@@ -287,6 +295,10 @@ export class Player {
       for (let b = 0; b < n; b++) for (let k = 0; k < 3; k++) A[a][b] += W[k] * V[k * nv + Ja.d] * V[k * nv + H.J[F.J[b]].d];
       for (let k = 0; k < 3; k++) A[a][n] += W[k] * V[k * nv + Ja.d] * e[k];
       A[a][a] += lam; A[a][n] += lam * this.par.pull * (pose[a] + this.par.keep * lz * (this.data.qpos[Ja.q] - pose[a]) - kq[Ja.q]);
+    }
+    if (turn) {                                                      // the thumb's last bone along the key, not across it (its side would press the next one)
+      const Vr = this.jacR.GetView(), M = kin.geom_xmat, c = 9 * F.cap, s = M[c + 2] < 0 ? -1 : 1, ax = s * M[c + 2], ay = s * M[c + 5], az = s * M[c + 8], w = this.now.along * 4e-4, er = -ay;   // (2 cm)^2: rad to m
+      const D = F.J.map((r) => { const j = H.J[r].d; return Vr[2 * nv + j] * ax - Vr[j] * az; }); for (let a = 0; a < n; a++) { for (let b = 0; b < n; b++) A[a][b] += w * D[a] * D[b]; A[a][n] += w * D[a] * er; }
     }
     for (let i = 0; i < n; i++) for (let r = i + 1; r < n; r++) { const u = A[r][i] / A[i][i]; for (let c = i; c <= n; c++) A[r][c] -= u * A[i][c]; }
     for (let i = n - 1; i >= 0; i--) { for (let c = i + 1; c < n; c++) A[i][n] -= A[i][c] * A[c][n]; A[i][n] /= A[i][i]; }

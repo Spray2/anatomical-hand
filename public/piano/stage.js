@@ -1,5 +1,5 @@
 // The physical stage: two hands, 88 keys, one MuJoCo model. Shared by the page's worker (worker.js) and the Node tests.
-import { Player } from './player.js?v=6';
+import { Player, HAND } from './player.js?v=7';
 import { context, Net, sight as recite } from './course.js?v=1';
 import { Action } from './action.js?v=1';
 
@@ -21,7 +21,7 @@ export async function createStage(mj, read) {
   //   set: the measures of the hand (HANDS in player.js) that the corrections were found with;
   //   jitter: seconds added to the start of each note; fps + onChunk({ t, frames, events }): the performance while it happens;
   //   pause(): awaited every 50 ms of computing, returns true to give up (result null)
-  async function perform({ notes, fix = [], jitter = null, fps = 0, onChunk = null, pause = null, set = 2 }) {
+  async function perform({ notes, fix = [], jitter = null, fps = 0, onChunk = null, pause = null, set = HAND }) {
     player.par.hand = set;
     player.fix = new Map(fix); if (jitter) jitter.forEach((d, i) => { const c = player.fix.get(i) ?? { dt: 0, kv: 1 }; player.fix.set(i, { ...c, dt: c.dt + d }); }); player.load(notes); player.reset(); action.reset();
     const strikes = [], dt = model.opt.timestep, T = player.duration; let frames = [], events = [], next = 0, wall = performance.now();
@@ -41,8 +41,8 @@ export async function createStage(mj, read) {
       wrong: r.extras.map((s) => ({ midi: s.midi, t: s.t, v: s.v, ...s.who })), rows: r.rows.map(({ n, dt: d, r: q }) => ({ i: n.i, dt: d, r: q, miss: n.miss ? Array.from(n.miss) : null })) };
   }
   // the posture in which the hands wait for the first notes
-  const still = (notes, set = 2) => { player.par.hand = set; player.fix = new Map(); player.load(notes); player.reset(); return frame(0); };
+  const still = (notes, set = HAND) => { player.par.hand = set; player.fix = new Map(); player.load(notes); player.reset(); return frame(0); };
   // corrections for a piece never studied: what the piano course taught (course.json)
-  const sight = (notes, { hidden, weights }) => { player.par.hand = 2; player.fix = new Map(); player.load(notes); const X = context(player); return recite(new Net(X[0].length, hidden, weights), X, notes); };
+  const sight = (notes, { hidden, weights }, set = HAND) => { player.par.hand = set; player.fix = new Map(); player.load(notes); const X = context(player); return recite(new Net(X[0].length, hidden, weights), X, notes); };
   return { model, data, cfg, player, action, perform, still, sight };
 }

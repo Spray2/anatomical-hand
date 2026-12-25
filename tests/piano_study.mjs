@@ -1,6 +1,6 @@
 // Studies a piece as the page does (public/piano/study.js), in Node: automatic hands and fingers, then practice.
 // Usage: node tests/piano_study.mjs <minuet|prelude|ode|elise|file.mid> [seconds] [--speed 1] [--max 30] [--lanes 4] [--seed 1]
-//          [--sight] [--check 8] [--save] [--auto] [--fresh] [--uncourse] [--plain] [--hand 2]
+//          [--sight] [--check 8] [--save] [--auto] [--fresh] [--uncourse] [--plain] [--hand 3]
 //   --sight: only at first sight, no practice; --check n: then n performances with new random +-1 ms shifts;
 //   --fresh: forget the saved corrections; --uncourse: do not start from the course (course.json); --plain: no expression; --hand 1: the first measures of the hand (HANDS in player.js); --save: corrections into public/piano/practice.json; ode and elise use the hands and fingers of scores.js (--auto: found here)
 import fs from 'node:fs';
@@ -11,13 +11,13 @@ const PUB = fileURLToPath(new URL('../public/', import.meta.url));
 if (!isMainThread) {
   const { default: loadMujoco } = await import('../public/vendor/mujoco/mujoco.js'), { createStage } = await import('../public/piano/stage.js');
   const stage = await createStage(await loadMujoco(), (f) => fs.readFileSync(PUB + f));
-  parentPort.on('message', async ({ id, job }) => parentPort.postMessage({ id, r: job.course ? stage.sight(job.notes, job.course) : await stage.perform(job) }));
+  parentPort.on('message', async ({ id, job }) => parentPort.postMessage({ id, r: job.course ? stage.sight(job.notes, job.course, job.set) : await stage.perform(job) }));
   parentPort.postMessage('ready');
 } else {
-  const { BUILTIN, prepare } = await import('../public/piano/pieces.js');
+  const { HAND } = await import('../public/piano/player.js'), { BUILTIN, prepare } = await import('../public/piano/pieces.js');
   const { parseMidi } = await import('../public/piano/midi.js'), { study, mistakes, mark } = await import('../public/piano/study.js');
   const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(`--${k}`); return i < 0 ? d : Number(args.splice(i, 2)[1]); };
-  const speed = opt('speed', 1), max = opt('max', Infinity), lanes = opt('lanes', 4), seed = opt('seed', 1), check = opt('check', 0), hand = opt('hand', 2);
+  const speed = opt('speed', 1), max = opt('max', Infinity), lanes = opt('lanes', 4), seed = opt('seed', 1), check = opt('check', 0), hand = opt('hand', HAND);
   const flag = (k) => args.includes(`--${k}`), [what = 'minuet', seconds = '300'] = args.filter((a) => !a.startsWith('--')), cfg = JSON.parse(fs.readFileSync(`${PUB}piano/keys.json`));
   let p = BUILTIN[what]; if (!p) p = { title: what, ...parseMidi(new Uint8Array(fs.readFileSync(what)).buffer) };
   if (flag('auto') && p.notes) p = { title: p.title, tracks: ['R', 'L'].map((h) => ({ notes: p.notes.filter((n) => n.hand === h).map((n) => ({ ...n, vel: Math.log10(n.v / 0.4) })) })) };

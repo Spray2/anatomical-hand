@@ -2,7 +2,7 @@
 // Both choices are beam searches over the onsets of the piece. The costs are ESTIMATES in arbitrary units, built on what this
 // model can do rather than on a teacher's rules: fingers reach as far as HANDS in player.js says (measured), the arm carries the
 // hand between positions (no thumb-under), a released finger needs about 0.15-0.24 s before it plays again.
-import { HANDS } from './player.js?v=6';
+import { HANDS, HAND } from './player.js?v=7';
 import { hammerSpeed } from './scores.js?v=4';
 
 const WHITE = 23.5, BEAM = 80, TOGETHER = 0.03;                    // mm per white key; onsets closer than this are one chord
@@ -59,7 +59,7 @@ const SUBSETS = {}; for (let m = 1; m < 32; m++) { const f = [1, 2, 3, 4, 5].fil
 const WEAK = { 1: 0.15, 2: 0, 3: 0, 4: 0.25, 5: 0.35 }, ONBLACK = { 1: 1.6, 2: 0, 3: 0, 4: 0, 5: 0.7 };
 // Beam search; a state keeps the arm's position, the last key and time of each finger, and the cost so far.
 // y(midi): key position in mm, positive to the player's left; black(midi)
-export function fingerHand(notes, hand, y, black, set = 2) {
+export function fingerHand(notes, hand, y, black, set = HAND) {
   if (!notes.length) return notes; const { nat: NAT, reach } = HANDS[set];
   const sg = hand === 'R' ? 1 : -1, groups = groupsOf(notes);
   let beam = [{ cost: 0, arm: null, t: -9, last: {}, path: null }];
@@ -92,7 +92,7 @@ export function fingerHand(notes, hand, y, black, set = 2) {
 // ---------------------------------------------------------------- all together
 // tracks: [{ notes: [{ midi, t, dur, vel }] }]; cfg: keys.json; opt.speed 1 = as written, opt.max: seconds to keep, opt.set: HANDS
 // -> { notes for Player.load, left: notes left out, fastest: onsets per second of the busiest hand }
-export function arrange(tracks, cfg, { speed = 1, max = Infinity, set = 2 } = {}) {
+export function arrange(tracks, cfg, { speed = 1, max = Infinity, set = HAND } = {}) {
   const key = Object.fromEntries(cfg.keys.map((k) => [k.midi, k])), y = (m) => 1000 * key[m].y, black = (m) => key[m].black;
   const all = tracks.flatMap((k) => k.notes), t0 = Math.min(...all.map((n) => n.t)), total = all.length;
   const cut = tracks.map((k) => ({ notes: k.notes.filter((n) => key[n.midi] && n.t - t0 < max).map((n) => ({ midi: n.midi, t: (n.t - t0) / speed, dur: Math.min(n.dur, max - (n.t - t0)) / speed, vel: n.vel })) }));

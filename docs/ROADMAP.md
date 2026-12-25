@@ -81,7 +81,9 @@ Later the same day the page became an application: MIDI import, automatic split 
 sight: 99 % of the notes and 5-10 wrong keys; after 6-8 minutes of practice 1-3 mistakes. Then the course: endless exercises
 (`exercises.js`), a small network (`course.js`, `tools/piano_course.mjs`) and simple music theory (`interpret.js`). At sight, errors
 went from 19.8 to 12.2 per 100 notes, nearly all from measuring where each finger presses only its own key; the network improved rhythm
-(28 to 20 ms) and loudness, not wrong keys. After practice, wrong keys are about as many as with the old hand measures. Next: teach it from the corrections that practice finds; thumb-under, octaves, pedal.
+(28 to 20 ms) and loudness, not wrong keys. After practice, wrong keys are about as many as with the old hand measures. Learning from the
+corrections of practice did not generalise, but looking at why they were needed did: the thumb lay across the keys. Straightened
+(`HANDS[3]`): 18.5 to 12.1 errors per 100 notes at sight. Next: chords (open hand), thumb-under, octaves, pedal.
 
 ## Open items
 
