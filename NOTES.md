@@ -1817,3 +1817,41 @@ basso il martelletto passa da 2,3 a 2,8 m/s con il carrello morbido e a 4,5 con 
 - **Cosa non è fatto.** Muscoli di spalla e gomito; i muscoli dell'avambraccio che partono dall'omero restano fissati
   all'avambraccio; scapola e busto fermi; pianissimo sotto 0,8 m/s impreciso (chiesti 0,4). La regressione della pagina
   principale non è stata eseguita: nessun suo file è cambiato.
+
+## Per Elisa senza errori (2026-12-25, l'utente: "perché sbaglia le note?")
+
+Per ogni nota sbagliata si è guardato quale dito toccava il tasto e dove volevano andare dito e braccio. Cause trovate:
+
+- **Braccio in ritardo di 7–16 mm nei salti**, poi oltre il bersaglio: il controllo inseguiva il percorso senza anticiparne
+  l'accelerazione. Ora la include (`ff`, `ffa`) e tiene conto del ritardo dei motori (`kta`, `lead`). Errore laterale del palmo
+  in Per Elisa: rms da 1,3 a 0,6 mm, massimo da 8,3 a 2,8 mm (senza anticipo 2,4 e 13,8).
+- **Dita puntate sul tasto prima che il braccio arrivasse:** si stiravano fuori portata e poi frustavano indietro sul tasto
+  vicino. Ora aspettano entro l'apertura della mano (`REACH`, da una prova statica: pollice–mignolo circa 10 cm, meno di
+  un'ottava). La nota successiva è sempre ammessa; senza questa eccezione l'Inno perdeva note.
+- **Dita appena rilasciate che ricadevano:** il calcolo le voleva subito indietro e arricciate, e i flessori le riportavano giù.
+  Ora salgono nella loro forma naturale (`lax`, `keep`). Il braccio parte 30 ms dopo il rilascio (`free`): l'estensore del
+  mignolo impiega circa 100 ms a sollevarlo.
+- **Muscoli comandati senza contare il loro ritardo** (circa 10 ms per attivarsi, 40 per spegnersi): `mlead`.
+- **Rimbalzo dopo il fortissimo:** dito fermo più a lungo (`firm`) e caduta del braccio da 6 a 3 mm.
+
+**Studio** (`tests/piano_practice.mjs`). Le correzioni nota per nota si fermavano a 2–5 tasti di troppo. Ora un tasto sbagliato
+cambia una nota del dito che l'ha toccato (posizione, anticipo, rilascio, altezza, posto del braccio) e la modifica resta
+solo se migliora la media di sei esecuzioni, cinque con gli attacchi spostati a caso di ±1 ms. Con tre sole esecuzioni
+premiava la fortuna: 0 errori nello studio, 1–3 con disturbi nuovi. Per Elisa: circa 380 prove, 20 minuti con 4 processi.
+Due pollici (La di Per Elisa, ultimo Do dell'Inno) toccavano sempre due tasti: posto del braccio (circa 15 mm) trovato con
+una griglia a mano, scelto dentro una zona di valori vicini tutti senza errori.
+
+| Prova | Prima | Ora |
+|---|---|---|
+| Per Elisa, 26 note | 25 giuste, 5 di troppo | 26 giuste, 0 di troppo, 15 ms, 2,0 dB |
+| Per Elisa, ±1 ms mai visti in studio | 24–25 giuste, 5–6 di troppo (5 prove) | 13 perfette su 20; le altre 7 con un solo errore |
+| Inno alla gioia, 78 note | 78, 0 di troppo | 78, 0 di troppo |
+| Inno, ±1 ms | 78 giuste, 1–3 di troppo (3 prove) | 5 perfette su 9; 3 con una nota mancante, 1 con 2 di troppo |
+| Cinque dita, 8 note/s | 50 su 50, 13 ms | 50 su 50, 25 ms (terza esecuzione) |
+| Cinque dita, 4 note/s | 50 su 50, 7 ms | 50 su 50, 12 ms (prima esecuzione) |
+| Martelletto, chiesti 4 m/s | 4,2 m/s | 3,7 m/s, 0 di troppo nella seconda esecuzione, 2 dalla quarta |
+
+- **Peggiorati:** tempo degli esercizi a cinque dita e massimo del fortissimo.
+- **Limite:** le correzioni valgono per questi due brani. Un brano nuovo va studiato da capo; un controllo che generalizza
+  richiede apprendimento vero e proprio. Apertura della mano sotto l'ottava, niente passaggio del pollice, niente pedale.
+- La correzione della deviazione del polso arriva ora da `myohand_r.xml` (unione con main): tolta da `compose_piano.py`.
