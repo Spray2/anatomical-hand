@@ -25,7 +25,7 @@ const q = (...m) => m.map((x) => [1, x]), e = (...m) => m.map((x) => [0.5, x]);
 const prelude = [[60, 64, 67, 72, 76], [60, 62, 69, 74, 77], [59, 62, 67, 74, 77], [60, 64, 67, 72, 76]];
 export const PLAIN = {
   // Christian Petzold, Minuet in G from the Notebook for Anna Magdalena Bach (1725, public domain), first part
-  minuet: { title: 'Petzold, Minuetto in sol (prima parte)', bpm: 100, tracks: [
+  minuet: { title: 'Petzold, Minuetto in sol (prima parte)', bpm: 100, per: 3, tracks: [
     tune(0.5, [0, [1, 74], ...e(67, 69, 71, 72)], [3, ...q(74, 67, 67)], [6, [1, 76], ...e(72, 74, 76, 78)], [9, ...q(79, 67, 67)],
       [12, [1, 72], ...e(74, 72, 71, 69)], [15, [1, 71], ...e(72, 71, 69, 67)], [18, [1, 66], ...e(67, 69, 71, 67)], [21, [3, 69]],
       [24, [1, 74], ...e(67, 69, 71, 72)], [27, ...q(74, 67, 67)], [30, [1, 76], ...e(72, 74, 76, 78)], [33, ...q(79, 67, 67)],
@@ -33,7 +33,7 @@ export const PLAIN = {
     tune(0.4, [0, [2, 55, 59, 62], [1, 57]], [3, [3, 59]], [6, [3, 60]], [9, [3, 59]], [12, [3, 57]], [15, [3, 55]], [18, ...q(62, 59, 55)], [21, [1, 62], ...e(50, 60, 59, 57)],
       [24, [2, 59], [1, 57]], [27, ...q(55, 59, 55)], [30, [3, 60]], [33, [1, 59], ...e(60, 59, 57, 55)], [36, [2, 57], [1, 54]], [39, [2, 55], [1, 59]], [42, ...q(60, 62, 50)], [45, [2, 55], [1, 43]])] },
   // J. S. Bach, Prelude in C, BWV 846 (public domain), first four bars and the closing chord written here
-  prelude: { title: 'Bach, Preludio in do (inizio)', bpm: 60, tracks: [
+  prelude: { title: 'Bach, Preludio in do (inizio)', bpm: 60, per: 4, tracks: [
     tune(0.42, ...prelude.flatMap((c, i) => [0, 2].map((h) => [4 * i + h + 0.5, ...[2, 3, 4, 2, 3, 4].map((j) => [0.25, c[j]])])), [16, [2, 72]]),
     [...prelude.flatMap((c, i) => [0, 2].flatMap((h) => [{ midi: c[0], b: 4 * i + h, len: 1.8, vel: 0.4 }, { midi: c[1], b: 4 * i + h + 0.25, len: 1.6, vel: 0.4 }])), { midi: 48, b: 16, len: 2, vel: 0.4 }]] },
 };

@@ -1886,3 +1886,64 @@ una griglia a mano, scelto dentro una zona di valori vicini tutti senza errori.
   1–3 per esecuzione resistono. Niente ottave, pedale o passaggio del pollice; oltre circa 8 attacchi al secondo per mano la
   pagina rallenta il file. Le trascrizioni di Petzold e Bach sono scritte a memoria, da confrontare con un'edizione.
   Regressione della pagina principale non eseguita: nessun suo file è cambiato.
+
+## Corso di pianoforte e teoria (2026-12-25, l'utente: "training su esercizi musicali e teoria per renderlo più bravo")
+
+- **Esercizi** (`exercises.js`): generati da un numero, senza limite: cinque dita, scale, accordi spezzati, cadenze, terze, note
+  ribattute, salti, trilli, melodie accompagnate; 12 tonalità maggiori e minori, 1,8–5,8 attacchi al secondo, una o due mani.
+- **Rete** (`course.js`, `tools/piano_course.mjs`): 39 numeri per nota (dito, tasto, posto nella mano, note prima e dopo), 32 nodi, 8
+  uscite = le stesse correzioni dello studio. Ritmo, intensità e punto d'arrivo si imparano dall'errore misurato; il resto suonando ogni
+  esercizio due volte con la stessa modifica casuale in più e in meno (Salimans et al. 2017, arXiv 1703.03864).
+- **Primo corso (460 esercizi): ritmo e intensità migliori su musica mai vista, tasti sbagliati no.** Cercando perché:
+  1. **Il pollice premeva due tasti.** Sta di traverso: con il tasto a meno di circa 52 mm dal centro della mano il suo fianco preme
+     anche il bianco vicino. La prova di portata di prima non guardava i vicini. Rifatta ogni 6 mm, 5 tipi di tasto, 5 dita: finestre
+     pulite in `HANDS[2]` (pollice sui bianchi 58–70 mm, prima 20–54), un po' più strette del misurato perché in movimento la mano arriva
+     con qualche mm di errore. Il braccio si sposta di più (`smooth` 3, `early` 0).
+  2. **Il braccio non arrivava** oltre circa 155 mm verso l'altro lato e 315 mm in fuori dalla spalla: ora il busto si
+     inclina piano (`lean`), solo quando serve.
+  3. **Errore nel corso:** le correzioni laterali non erano specchiate tra destra e sinistra e si annullavano.
+- **Teoria** (`interpret.js`): tonalità (profili di Krumhansl e Kessler 1982, meno il tempo sulle note estranee; giusta in 232
+  esercizi su 300, dichiarata solo se concorda con l'ultima nota del basso: 81 giuste su 92; l'Inno, in do, verrebbe letto in sol e resta
+  senza), battute dal file, frasi di quattro battute, melodia = nota più alta. Regole del tipo KTH (Friberg, Bresin e Sundberg 2006): arco di frase, accento sul primo tempo, acuto più forte,
+  rallentando finale. Grandezze STIMATE; la melodia supera il resto quanto misurato da Goebl 2001 (martelletto 1,28 contro 1,01 m/s). Si applica
+  solo ai file con tutte le note uguali.
+- **App:** lo studio si ritrova da solo (prima, riscegliendo il brano, durata e velocità tornavano a «tutto» e 100 % e lo studio di 20 s
+  sembrava perso) e vale anche dentro il brano intero. Gli studi vecchi si suonano con le misure di allora (`HANDS[1]`): Per Elisa 26 su 26 e
+  15,4 ms, come prima.
+
+**Esame** a prima vista, 3 esecuzioni per brano (due con ±1 ms); errori = note mancanti + di troppo ogni 100 note.
+
+| Brano mai studiato | Prima | Mano corretta | Mano corretta e corso (nell'app) | Corso con tutte le correzioni |
+|---|---|---|---|---|
+| Inno alla gioia | 3,8 | 0,0 | 0,4 | 9,8 |
+| Per Elisa | 34,6 | 33,3 | 12,8 | 24,4 |
+| Minuetto di Petzold | 12,2 | 8,3 | 6,9 | 10,9 |
+| Preludio in do, inizio | 8,1 | 15,7 | 17,2 | 15,2 |
+| BWV 846 da file, primi 20 s | 43,9 | 14,9 | 18,5 | 23,8 |
+| Fuga BWV 846, primi 20 s | 19,7 | 12,5 | 16,2 | 17,7 |
+| **Tutti** | **19,8** | **11,6** | **12,2** | **16,3** |
+| Scarto di tempo / intensità | 28 ms / 4,3 dB | 26 ms / 4,6 dB | 20 ms / 2,7 dB | 21 ms / 2,9 dB |
+
+- **Il corso ha insegnato ritmo e intensità, non a evitare i tasti sbagliati.** Quasi tutto il guadagno sugli errori viene dalle misure della mano. Con
+  le altre sei correzioni (posizione, braccio, dita) la rete peggiora: 716 esercizi, circa 25.000 note, non bastano per un effetto così
+  rumoroso. Nell'app (`course.json`) c'è la rete con le sole uscite di ritmo e intensità, dopo i primi 160 esercizi: con altri 716 non
+  migliora (12,2 in entrambi i casi).
+- **Attenzione:** le misure e i tempi della mano sono stati scelti guardando anche i primi cinque brani; solo la fuga non è mai stata
+  guardata prima dell'esame. Il Preludio è peggiorato: il pollice della destra deve spostarsi di più a ogni gruppo.
+- **Prossimo tentativo sensato:** far imparare alla rete dalle correzioni riuscite dello studio (che i tasti sbagliati li toglie) invece che da
+  modifiche a caso; oppure molta più simulazione. Passaggio del pollice, ottave e pedale mancano ancora.
+- Regressione della pagina principale non eseguita: nessun suo file è cambiato.
+
+**Dopo lo studio la mano corretta non sbaglia meno.** 12 esecuzioni con gli stessi spostamenti di ±1 ms; mancanti + di troppo per esecuzione:
+
+| Brano | Misure di prima | Misure nuove e corso | Nell'app |
+|---|---|---|---|
+| Inno alla gioia, 78 note | 0,08 + 0,67; 18 ms, 3,6 dB | 0,00 + 0,25; 15 ms, 2,5 dB | nuovo |
+| Per Elisa, 26 note | 0,00 + 0,33; 16 ms, 2,1 dB | 0,17 + 1,00; 10 ms, 1,9 dB | di prima |
+| Minuetto, 101 note | 0,75 + 2,42; 16 ms, 3,5 dB | 1,67 + 2,75; 14 ms, 2,3 dB | nuovo (ha il fraseggio) |
+| Preludio in do, 66 note | 0,00 + 1,25; 16 ms, 3,2 dB | 0,33 + 3,08; 10 ms, 2,7 dB | di prima |
+| BWV 846 da file, 20 s al 70 %, 101 note, 240 s di studio da zero | 0,00 + 6,58; 17 ms, 3,5 dB | 1,92 + 4,83; 12 ms, 2,0 dB | nuovo |
+
+I tempi di studio dei primi quattro non sono identici (Per Elisa e Inno di prima avevano uno studio diverso, con molte più prove); nell'ultimo sì, ma è
+un solo brano e un solo tentativo. Quindi: a prima vista meno errori, dopo lo studio stessi errori con ritmo e intensità migliori. I brani
+pronti possono usare le une o le altre misure (`practice.json`, `id` con o senza `-2`); la pagina sceglie da sola.

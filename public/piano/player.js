@@ -9,7 +9,6 @@ import { RATIO, BLOW, LETOFF } from './action.js';
 const CTRL = 0.004;
 const LIFT = -0.05;              // m, height of the arm against duo.xml: every finger reaches the key bottom (static reach test)
 const BACK = -0.010;               // m, the hand a little back: long fingers stay clear of the black keys
-export const NAT = { 1: 2, 2: 1, 3: 0, 4: -1, 5: -1.45 };              // keys from the middle finger; the model's little finger abducts 15 degrees at most
 const S_LET = (BLOW - LETOFF) / RATIO;
 const FJ = { 1: ['cmc_flexion', 'cmc_abduction', 'mp_flexion_r', 'ip_flexion_r'],
   2: ['mcp2_flexion_r', 'mcp2_abduction_r', 'pm2_flexion_r', 'md2_flexion_r'], 3: ['mcp3_flexion_r', 'mcp3_abduction_r', 'pm3_flexion_r', 'md3_flexion'],
@@ -18,10 +17,17 @@ const TIP = { 1: 'distal_thumb_r', 2: 'distph2_r', 3: 'distph3_r', 4: 'distph4_r
 const CAP = { 1: 'distal_thumb_coll_r', 2: 'distph2_coll_r', 3: 'distph3_coll_r', 4: 'distph4_coll_r', 5: '5distph_coll_r' };
 const WRIST = ['pro_sup_r', 'deviation_r', 'flexion_r'];
 // curved playing posture (rad), the pull of the null space
-export const REACH = { 1: [20, 54], 2: [2, 29], 3: [-12, 14], 4: [-28, -4], 5: [-35, -12] };   // mm sideways from the hand's middle, toward the thumb: comfortable part of each finger's reach (static reach test)
+// Where each finger plays, measured from the middle of the hand toward the thumb. nat: natural place, in keys. reach: mm within which it
+// presses its key and no other: [white, black], every 6 mm on every kind of key (NOTES.md, "Corso"). The thumb lies across the keys:
+// closer than about 52 mm its side also presses the next white key. out: m, how much further out than the middle of the key it aims.
+// Set 1 is the first one, from a static reach test that did not look at the neighbours: kept for pieces studied with it.
+export const HANDS = {
+  1: { nat: { 1: 2, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: Object.fromEntries(Object.entries({ 1: [20, 54], 2: [2, 29], 3: [-12, 14], 4: [-28, -4], 5: [-35, -12] }).map(([f, r]) => [f, [r, r]])), out: 0, par: { smooth: 10 } },
+  2: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3 } } };
 const POSE = { 1: [-0.1, 0.35, -0.1, -0.15], 2: [0.5, 0.05, 0.7, 0.35], 3: [0.5, 0, 0.75, 0.35], 4: [0.5, 0, 0.75, 0.35], 5: [0.45, -0.05, 0.6, 0.3] };
 const ELBOW_Y = -0.0074;            // m, right elbow from the hand's middle line in duo.xml's neutral posture
 const SHOULDER = 0.19;             // m from the middle of the body to the shoulder, as in tools/compose_piano.py
+const ACROSS = 0.13, OUT = 0.28;    // m, how far a hand goes from in front of its shoulder: toward the other side and outward (static reach test: 0.155 and 0.31)
 const SEAT = 0.12;                 // m between the middle of the body and a hand playing alone, ESTIMATE
 const PX = { 1: 0.018, 2: 0.042, 3: 0.045, 4: 0.042, 5: 0.030 };  // m from the key front: where each finger plays on white keys
 const PXB = { 1: 0.062, 2: 0.080, 3: 0.082, 4: 0.080, 5: 0.072 }; // on black keys
@@ -40,7 +46,7 @@ export class Player {
     this.jacR = new mj.DoubleBuffer(3 * model.nv);
     mj.mj_forward(model, data);
     this.hands = ['R', 'L'].map((s, h) => this.buildHand(s, h, nmus));
-    this.par = { kp: 1200, kt: 0.15, kd: 0.03, hover: 0.018, rel: 0.08, hold: 0.6, lam: 2e-5, pull: 0.5, kx: 350, bx: 3, fmax: 6, room: 1, smooth: 10, arc: 0.4, clear: 1, idle: 0.012, early: -0.015, stay: 0.02, away: 0.003, aim: 0.6, off: 0.24, gap: 0, xin: 0.008, xroom: 0.012, kpa: 600, kta: 200, kda: 0.05, ki: 1000, ahead: 0.002, att: 0.01, kw: 4, move: 0.08, lead: 0.006, arc0: 0.02, ff: 1, ffa: 0.7, lax: 20, set: 0.2, keep: 0.5, within: 1, margin: 4, slip: 0, mlead: 0.005, free: 0.03, wq: [1, 1, 1], drop: 0.003, firm: 2, back: 0.4 };
+    this.par = { kp: 1200, kt: 0.15, kd: 0.03, hover: 0.018, rel: 0.08, hold: 0.6, lam: 2e-5, pull: 0.5, kx: 350, bx: 3, fmax: 6, room: 1, smooth: 10, arc: 0.4, clear: 1, idle: 0.012, early: -0.015, stay: 0.02, away: 0.003, aim: 0.6, off: 0.24, gap: 0, xin: 0.008, xroom: 0.012, kpa: 600, kta: 200, kda: 0.05, ki: 1000, ahead: 0.002, att: 0.01, kw: 4, move: 0.08, lead: 0.006, arc0: 0.02, ff: 1, ffa: 0.7, lax: 20, set: 0.2, keep: 0.5, within: 1, margin: 4, slip: 0, mlead: 0.005, free: 0.03, wq: [1, 1, 1], side: 0.02, hand: 2, drop: 0.003, firm: 2, back: 0.4 };
     this.notes = []; this.fix = new Map(); this.best = new Map(); this.time0 = 0;
   }
   buildHand(s, h, nmus) {
@@ -61,7 +67,7 @@ export class Player {
   }
   // ---------------------------------------------------------------- the score becomes fingertip and arm paths
   load(notes, lead = 1.0) {
-    const P = this.par;
+    const { nat, reach, out, par } = HANDS[this.par.hand], P = { ...this.par, ...par };
     this.lead = lead; this.notes = notes.map((n, i) => ({ ...n, i, t: n.t + lead }));
     for (const H of this.hands) {
       for (const F of H.fingers) F.notes = [];
@@ -71,7 +77,7 @@ export class Player {
         const vh = Math.sqrt(n.v * n.v + 2 * 9.81 * LETOFF), k = this.key[n.midi];
         n.vk = Math.min((vh / RATIO) * c.kv, 1.6);                     // key speed wanted at let-off
         n.T = Math.min(2 * S_LET / n.vk, 0.12);                        // constant acceleration from rest: s = v T / 2
-        n.t0 = n.t - n.T - c.dt; n.t1 = Math.max(n.t + n.dur, n.t0 + n.T + 0.04); n.k = k; n.ax = c.ax ?? 0; n.ay = (c.ay ?? 0) + (c.by ?? 0); n.cut = c.cut ?? 0; n.up = c.up ?? 0; n.arm = c.arm ?? 0; n.come = c.come ?? 0; n.miss = null;
+        n.t0 = n.t - n.T - c.dt; n.t1 = Math.max(n.t + n.dur, n.t0 + n.T + 0.04); n.k = k; n.ax = c.ax ?? 0; n.ay = (c.ay ?? 0) + (c.by ?? 0) + (n.finger === 1 && !k.black ? H.sg * out : 0); n.cut = c.cut ?? 0; n.up = c.up ?? 0; n.arm = c.arm ?? 0; n.come = c.come ?? 0; n.miss = null;
         H.fingers[n.finger - 1].notes.push(n);
       }
       // arm: at each onset the hand sits where its playing fingers are over their keys (five-finger span)
@@ -79,12 +85,12 @@ export class Player {
       for (const n of mine) {
         let w = H.way.at(-1);
         if (!w || n.t - w.t > 0.02) H.way.push(w = { t: n.t, t0: n.t0, ys: [], ns: [], black: 0 });
-        const y = n.k.y - H.sg * NAT[n.finger] * 0.0235; w.ys.push(y); if (n.finger === 5) w.ys.push(y, y);   // the little finger decides
-        const off = H.sg * NAT[n.finger] * 0.0235, ends = REACH[n.finger].map((r) => n.k.y - off - P.room * (H.sg * r / 1000 - off));
+        const y = n.k.y - H.sg * nat[n.finger] * 0.0235; w.ys.push(y); if (n.finger === 5) w.ys.push(y, y);   // the little finger decides
+        const off = H.sg * nat[n.finger] * 0.0235, ends = reach[n.finger][n.k.black ? 1 : 0].map((r) => n.k.y - off - P.room * (H.sg * r / 1000 - off));
         w.lo = Math.max(w.lo ?? -9, Math.min(...ends)); w.hi = Math.min(w.hi ?? 9, Math.max(...ends));
         w.t0 = Math.min(w.t0, n.t0); w.ns.push(n); w.black = Math.max(w.black, n.k.black ? PXB[n.finger] - PX[n.finger] : 0);   // how far in the arm must go: the thumb is short
       }
-      for (const w of H.way) { const shift = w.ns.reduce((a, n) => a + n.arm, 0) / w.ns.length; w.y = w.ys.reduce((a, b) => a + b, 0) / w.ys.length + shift; w.lo += shift; w.hi += shift; w.x = BACK + Math.max(0, w.black - P.xin); }
+      for (const w of H.way) { const shift = w.ns.reduce((a, n) => a + n.arm, 0) / w.ns.length; w.y = w.ys.reduce((a, b) => a + b, 0) / w.ys.length + shift; w.lo += shift; w.hi += shift; if (P.hand > 1 && w.lo > w.hi) w.y = (w.lo + w.hi) / 2; w.x = BACK + Math.max(0, w.black - P.xin); }
       // the fingers can stretch sideways a little, so the arm need not chase every note: the shortest path within that room
       const c = H.way.map((w) => w.y), cx = H.way.map((w) => w.x);
       for (let it = 0; it < 60; it++) H.way.forEach((w, i) => {
@@ -110,7 +116,20 @@ export class Player {
     // the player sits in front of what is played: shoulders centred on the two hands (one hand: a little to its inner side)
     const mid = this.hands.filter((H) => H.way.some((w) => w.ns)).map((H) => H.way.reduce((a, w) => a + w.y, 0) / H.way.length + H.sg * SEAT);
     this.seat = mid.length ? Math.max(-0.3, Math.min(0.3, mid.reduce((a, b) => a + b, 0) / mid.length)) : 0;
-    for (const H of this.hands) this.model.body_pos[3 * H.shoulder + 1] = this.seat - H.sg * SHOULDER;
+    // and leans when a hand would have to go too far across the body or too far out: slowly, around the hands' path
+    const every = 0.05, n = Math.ceil((this.duration + 1) / every), want = Array.from({ length: n }, (_, i) => {
+      const [r, l] = this.hands.map((H) => (H.way[0].ns ? this.armAt(H, i * every).y : null)); let lo = -9, hi = 9;
+      if (r !== null) { lo = Math.max(lo, r + SHOULDER - ACROSS); hi = Math.min(hi, r + SHOULDER + OUT); }
+      if (l !== null) { hi = Math.min(hi, l - SHOULDER + ACROSS); lo = Math.max(lo, l - SHOULDER - OUT); }
+      return lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, this.seat));
+    });
+    const wide = 0.7 / every, far = want.map((x, i) => { let b = x; for (let j = Math.max(0, i - 8); j < Math.min(n, i + 9); j++) if (Math.abs(want[j] - this.seat) > Math.abs(b - this.seat)) b = want[j]; return b; });
+    this.lean = far.map((_, i) => { let a = 0, b = 0; for (let j = Math.max(0, Math.round(i - wide)); j <= Math.min(n - 1, i + wide); j++) { const w = 1 + Math.cos(Math.PI * (j - i) / wide); a += w * far[j]; b += w; } return P.hand < 2 || far.every((x) => x === this.seat) ? this.seat : a / b; });
+    this.leanEvery = every; this.sit(0);
+  }
+  sit(t) {                                                         // where the middle of the body is now
+    const u = Math.min(this.lean.length - 1.001, Math.max(0, t / this.leanEvery)), i = Math.floor(u); this.seatNow = this.lean[i] + (u - i) * (this.lean[i + 1] - this.lean[i]);
+    for (const H of this.hands) this.model.body_pos[3 * H.shoulder + 1] = this.seatNow - H.sg * SHOULDER;
   }
   armAt(H, t) {
     const W = H.way; let i = 1; while (i < W.length && W[i].leave < t) i++;
@@ -132,7 +151,7 @@ export class Player {
   tipAt(H, F, t, arm) {
     const N = F.notes, P = this.par, back = arm.x; let i = 0; while (i < N.length && N[i].t1 < t) i++;
     const n = N[i], prev = N[i - 1], spot = ({ k, ax, ay }) => ({ x: (k.black ? PXB[F.f] : PX[F.f] + BACK) + ax, y: k.y + ay, top: k.top, x0: k.black ? PXB[F.f] : PX[F.f] + BACK, y0: k.y });
-    const o = { x: PX[F.f] + back, y: arm.y + H.sg * NAT[F.f] * 0.0235, top: 0, fz: 0 };   // idle place in the hand
+    const o = { x: PX[F.f] + back, y: arm.y + H.sg * HANDS[P.hand].nat[F.f] * 0.0235, top: 0, fz: 0 };   // idle place in the hand
     o.top = back > 0.005 || (P.clear && this.overBlack(o.x, o.y)) ? 0.012 : 0;
     const go = (s, u) => { o.x += (s.x - o.x) * u; o.y += (s.y - o.y) * u; o.top += (s.top - o.top) * u; };
     const near = n && (!prev || n.t0 - prev.t1 < 0.8);              // the next key comes soon: straight to it, no detour
@@ -146,11 +165,11 @@ export class Player {
     let h = P.hover;                                       // height over the key: up after the last note, down before the next
     if (n) { h += n.up; h += (P.gap - h) * ease((t - n.t0 + 0.08) / 0.07); }
     if (prev) {
-      const s = spot(prev), end = near ? Math.max(Math.min(n.t0 - 0.06, prev.t1 + 0.28), prev.t1 + 0.06) : prev.t1 + 0.28, u = ease((t - prev.t1 - 0.02) / (end - prev.t1 - 0.02));
+      const s = spot(prev), end = near ? Math.max(Math.min(n.t0 - 0.06, prev.t1 + 0.28), prev.t1 + 0.06) : prev.t1 + 0.28, u = ease((t - prev.t1 - P.side) / Math.max(0.03, end - prev.t1 - P.side));
       go(s, 1 - u); h = -this.cfg.dip + (h + this.cfg.dip) * ease((t - prev.t1) / P.rel);
     }
     if (P.within) {                                                  // never aim out of the hand's reach while the arm is on its way: the finger would swing back like a whip
-      const r = REACH[F.f], off = H.sg * (o.y - arm.y) * 1000, held = prev && t < prev.t1 + P.slip;
+      const r = HANDS[P.hand].reach[F.f][1], off = H.sg * (o.y - arm.y) * 1000, held = prev && t < prev.t1 + P.slip;
       const last = n?.off;                                    // (its next key is always allowed: that is where the arm will be)
       if (!held) o.y = arm.y + H.sg * Math.max(Math.min(r[0] - P.margin, n ? last : 99), Math.min(Math.max(r[1] + P.margin, n ? last : -99), off)) / 1000;
     }
@@ -164,6 +183,7 @@ export class Player {
   // ---------------------------------------------------------------- one control tick
   control(t) {
     const { mj, model: m, data: d, kin, par: P } = this, nv = m.nv;
+    this.sit(t);
     const xs = d.site_xpos, kq = kin.qpos, q = d.qpos, v = d.qvel, ctrl = d.ctrl;
     for (const H of this.hands) {                                    // posture wanted: the arm on its path
       const arm = (H.arm = this.armAt(H, t));

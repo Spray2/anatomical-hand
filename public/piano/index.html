@@ -40,11 +40,12 @@
     <label>Velocità <select id="speed" disabled></select></label>
     <label>Durata <select id="max" disabled><option value="20">primi 20 s</option><option value="45">primi 45 s</option><option value="0" selected>tutto</option></select></label>
     <button id="study" disabled>Fai studiare</button>
-    <label><input type="checkbox" id="practised" checked disabled> usa ciò che ha studiato</label>
+    <label>Suona <select id="ready" disabled><option value="study">dopo aver studiato il brano</option><option value="old" hidden>con lo studio di prima</option><option value="course">a prima vista, dopo il corso</option><option value="none">a prima vista, senza corso</option></select></label>
+    <label title="Per i file in cui tutte le note hanno la stessa intensità"><input type="checkbox" id="express" checked disabled> con espressione</label>
   </div>
   <p id="msg" role="status">Caricamento delle mani…</p>
   <p id="info"></p>
 </div>
-<script type="module" src="./main.js?v=5"></script>
+<script type="module" src="./main.js?v=6"></script>
 </body>
 </html>

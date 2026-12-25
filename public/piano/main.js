@@ -7,16 +7,15 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import loadMujoco from '../vendor/mujoco/mujoco.js';
-import { loadModel } from './stage.js?v=1';
-import { SCORES, PLAIN, toNotes, plainTracks, fiveFinger } from './scores.js?v=3';
-import { arrange } from './arrange.js?v=1';
-import { parseMidi } from './midi.js?v=1';
+import { loadModel } from './stage.js?v=2';
+import { BUILTIN, prepare, canExpress, studiesOf, label, borrow } from './pieces.js?v=1';
+import { parseMidi } from './midi.js?v=2';
 import { study, mistakes, mark } from './study.js?v=1';
 
 const $ = (id) => document.getElementById(id), num = (v, d = 0) => v.toFixed(d).replace('.', ',');
 const FPS = 60, LEAD = 1.0, SHOULDER = 0.19;                        // LEAD: silence before the first note (Player.load); SHOULDER: as in player.js
 const FASTEST = 8;                                                   // onsets/s in one hand that the five-finger test plays without mistakes
-let mj, model, data, cfg, nmus, saved = {};
+let mj, model, data, cfg, nmus, saved = {}, course = null;
 
 const app = $('app'), renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.05;
@@ -95,13 +94,13 @@ function draw(f, glow = {}) {
 // ---------------------------------------------------------------- workers
 class Lane {                                                         // one worker, one job at a time
   constructor() {
-    this.w = new Worker(new URL('./worker.js?v=1', import.meta.url), { type: 'module' }); this.calls = new Map(); this.ids = 0;
+    this.w = new Worker(new URL('./worker.js?v=3', import.meta.url), { type: 'module' }); this.calls = new Map(); this.ids = 0;
     this.ready = new Promise((ok, no) => {
       this.w.onmessage = ({ data: m }) => {
         if (m.ready) return ok(this);
         const c = this.calls.get(m.id); if (!c) return m.error && no(new Error(m.error));
         if (m.chunk) return c.onChunk?.(m.chunk);
-        this.calls.delete(m.id); m.error ? c.no(new Error(m.error)) : c.ok(m.still ?? m.r);
+        this.calls.delete(m.id); m.error ? c.no(new Error(m.error)) : c.ok(m.still ?? m.sight ?? m.r);
       };
       this.w.onerror = (e) => { const err = new Error(e.message || 'il calcolo si è interrotto'); no(err); for (const c of this.calls.values()) c.no(err); this.calls.clear(); };
     });
@@ -117,26 +116,32 @@ const STORE = 'anatomical-hand.piano', mine = { pieces: {}, fix: {} };
 try { const s = JSON.parse(localStorage.getItem(STORE) ?? '{}'); Object.assign(mine.pieces, s.pieces); Object.assign(mine.fix, s.fix); } catch { /* unreadable: start empty */ }
 const NONE = []; let full = false;
 const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(mine)); full = false; } catch { full = true; } };
-const pieces = {
-  ...Object.fromEntries(Object.entries(SCORES).map(([k, s]) => [k, { title: s.title, notes: toNotes(s) }])),
-  ...Object.fromEntries(Object.entries(PLAIN).map(([k, s]) => [k, { title: s.title, tracks: plainTracks(s) }])),
-  five: { title: 'Esercizio, cinque dita', notes: toNotes(fiveFinger(5)) },
-};
-// notes of the chosen piece at the chosen speed and length; corrections belong to exactly these notes
-let piece = null, take = null;
-const hash = (notes) => { let h = 5381; for (const c of JSON.stringify(notes.map((n) => [n.hand, n.midi, n.finger, Math.round(n.t * 1e4), Math.round(n.dur * 1e4), Math.round(n.v * 1e3)]))) h = (h * 33 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
+const pieces = BUILTIN;
+let piece = null, take = null;                                       // the notes of the chosen piece at the chosen speed and length; the performance
+const chosen = () => pieces[$('score').value] ?? mine.pieces[$('score').value];
+const settings = (expression) => ({ speed: Number($('speed').value) / 100, max: Number($('max').value) || Infinity, expression, hand: 2 });
+const studied = (id) => mine.fix[id]?.fix ?? Object.values(saved).find((s) => s.id === id)?.fix ?? null;
+let versions = {};                                                   // main: as the hands play now; old: a study made with the first measures of the hand
+function version(p, set) {
+  let a = prepare(p, cfg, set), fix = studied(a.id);
+  if (!fix) {                                                        // a shorter part may have been studied at this speed
+    const part = studiesOf(p, cfg, mine.fix).filter((s) => s.set.hand === set.hand && s.set.speed === set.speed && !!s.set.expression === set.expression && s.set.max < set.max).sort((x, y) => y.set.max - x.set.max)[0];
+    if (part) { a = borrow(a, part); fix = studied(a.id); if (fix) a.known = null; }
+  }
+  return { ...a, title: p.title, T: Math.max(...a.notes.map((n) => n.t + n.dur)) + LEAD + 1, set, fix: fix ?? a.borrowed ?? null, partial: !fix && a.borrowed ? a.known : null, course: null };
+}
 function choose() {
-  const id = $('score').value, p = pieces[id] ?? mine.pieces[id], speed = Number($('speed').value) / 100, max = Number($('max').value) || Infinity; let a;
-  if (p.tracks) a = arrange(p.tracks, cfg, { speed, max });
-  else { const ns = p.notes.filter((n) => n.t < max); a = { notes: ns.map((n) => ({ ...n, t: n.t / speed, dur: Math.min(n.dur, max - n.t) / speed })), left: [], cutOff: p.notes.length - ns.length, fastest: 0 }; }
-  const key = hash(a.notes); piece = { id, key, title: p.title, ...a, T: Math.max(...a.notes.map((n) => n.t + n.dur)) + LEAD + 1, fix: mine.fix[key]?.fix ?? (speed === 1 && max === Infinity ? saved[id]?.fix : null) ?? null };
-  take = null;
+  const p = chosen(), set = settings($('express').checked && canExpress(p)); versions = { main: version(p, set) }; take = null;
+  { const old = version(p, { ...set, expression: false, hand: 1 }); if (old.fix) versions.old = old; }
+  const o = $('ready').options; o[0].disabled = !versions.main.fix; o[1].disabled = o[1].hidden = !versions.old; $('ready').value = versions.main.fix ? 'study' : versions.old ? 'old' : 'course';
+  piece = $('ready').value === 'old' ? versions.old : versions.main; const a = piece;
   for (const h of 'RL') { const ys = a.notes.filter((n) => n.hand === h).map((n) => cfg.keys.find((k) => k.midi === n.midi).y); if (ys.length) centre[h] = ys.reduce((x, y) => x + y, 0) / ys.length; }
-  $('practised').disabled = !piece.fix;
-  const out = [`${a.notes.length} note, ${num(piece.T - LEAD - 1)} s`];
+  $('express').disabled = !canExpress(p);
+  const out = [`${a.notes.length} note, ${num(piece.T - LEAD - 1)} s`, [a.key, p.metre].filter(Boolean).join(', ')].filter(Boolean);
+  if (a.phrases) out.push(a.phrases === 1 ? 'una frase' : `${a.phrases} frasi`);
   if (a.left.length) out.push(a.left.length === 1 ? '1 nota tolta: l’accordo è più largo della mano' : `${a.left.length} note tolte: accordi più larghi della mano`);
   if (a.fastest > FASTEST) out.push(`fino a ${num(a.fastest)} attacchi al secondo in una mano, più di quanto riesca a suonare bene (${FASTEST}): prova a rallentare`);
-  out.push(piece.fix ? 'già studiato' : 'mai studiato: suona a prima vista'); if (full) out.push('memoria del browser piena: lo studio non resta salvato');
+  out.push(piece.partial ? `studiate ${piece.partial.size} note su ${a.notes.length}` : piece.fix ? 'già studiato' : 'mai studiato'); if (full) out.push('memoria del browser piena: lo studio non resta salvato');
   $('info').textContent = out.join(' · ');
 }
 function list(selected) {
@@ -145,17 +150,27 @@ function list(selected) {
   if (selected) s.value = selected;
 }
 async function pick() {                                              // after any change of piece, speed or length
-  halt(); choose(); view(); still = await first.call({ still: piece.notes }); shownSeat = null; drawRoll();
+  halt(); choose(); view(); const p = versions.main; still = await first.call({ still: piece.notes, hand: piece.hand }); if (course) p.course = await first.call({ sight: p.notes, course });
+  if (p.partial && p.course) p.fix = [...p.fix, ...p.course.filter(([i]) => !p.partial.has(i))];      // the rest as the course taught
+  shownSeat = null; drawRoll();
+}
+// a piece comes back as it was last studied; a new one with what suits these hands: not too fast, only the start when it is long
+function recall() {
+  const p = chosen(), last = studiesOf(p, cfg, mine.fix)[0];
+  if (last) { $('speed').value = Math.round(100 * last.set.speed); $('max').value = Number.isFinite(last.set.max) ? last.set.max : 0; $('express').checked = !!last.set.expression; return `Ho ritrovato lo studio: ${$('max').selectedOptions[0].text}, velocità ${$('speed').value} %, voto ${num(last.mark, 1)}.${Number($('max').value) ? ' Con «tutto» la parte studiata vale anche nel brano intero.' : ''}`; }
+  $('express').checked = true; $('speed').value = 100; $('max').value = 0;
+  if (!pieces[$('score').value]) { const a = prepare(p, cfg); if (a.fastest > FASTEST) $('speed').value = Math.max(30, Math.floor(10 * FASTEST / a.fastest) * 10); if (a.notes.at(-1).t > 60) $('max').value = 20; }
+  return '';
 }
 async function openMidi(file) {
   try {
-    const { title, tracks } = parseMidi(await file.arrayBuffer()), id = `midi-${Date.now().toString(36)}`, r3 = (v) => Math.round(v * 1e4) / 1e4;
+    const { title, tracks, beats, per, metre } = parseMidi(await file.arrayBuffer()), id = `midi-${Date.now().toString(36)}`, r3 = (v) => Math.round(v * 1e4) / 1e4;
     const name = (title && !/^(untitled|track|piano|control)/i.test(title) ? title : file.name.replace(/\.midi?$/i, '')).slice(0, 80);
-    const p = { title: name, tracks: tracks.map((k) => ({ notes: k.notes.map((n) => ({ midi: n.midi, t: r3(n.t), dur: r3(n.dur), vel: r3(n.vel) })) })) }, a = arrange(p.tracks, cfg);
+    const p = { title: name, per, metre, beats: beats.map((b) => ({ t: r3(b.t), i: b.i })), tracks: tracks.map((k) => ({ notes: k.notes.map((n) => ({ midi: n.midi, t: r3(n.t), dur: r3(n.dur), vel: r3(n.vel) })) })) }, a = prepare(p, cfg);
     if (!a.notes.length) throw new Error('nessuna nota adatta alla tastiera');
-    mine.pieces[id] = p; keep(); list(id);
-    $('speed').value = a.fastest > FASTEST ? Math.max(30, Math.floor(10 * FASTEST / a.fastest) * 10) : 100; $('max').value = a.notes.at(-1).t > 60 ? 20 : 0;
-    await pick(); $('msg').textContent = `«${name}» è pronto. Puoi farlo suonare a prima vista o farlo studiare prima.`;
+    const same = Object.entries(mine.pieces).find(([, q]) => JSON.stringify(q.tracks) === JSON.stringify(p.tracks))?.[0];     // opened before
+    if (same) p.title = mine.pieces[same].title; mine.pieces[same ?? id] = p; keep(); list(same ?? id);
+    const back = recall(); await pick(); $('msg').textContent = back || `«${name}» è pronto. Puoi farlo suonare a prima vista o farlo studiare prima.`;
   } catch (e) { $('msg').textContent = `File non aperto: ${e.message}.`; }
 }
 
@@ -170,26 +185,26 @@ const send = (events) => voice.port.postMessage(events.map((e) => ({ ...e, at: l
 function begin(from) { live.from = from; live.t0 = ctx.currentTime + 0.12 - from; voice.port.postMessage('stop'); send(take.events.filter((e) => e.t >= from)); }
 function buttons() {
   $('play').textContent = live && !live.paused ? 'Pausa' : live ? 'Riprendi' : 'Suona'; $('play').disabled = busy; $('stop').disabled = !live && !busy; $('stop').textContent = busy ? 'Basta così' : 'Ferma';
-  for (const k of ['score', 'load', 'speed', 'max', 'study']) $(k).disabled = busy || !!live; $('practised').disabled = busy || !!live || !piece?.fix;
+  for (const k of ['score', 'load', 'speed', 'max', 'study']) $(k).disabled = busy || !!live; $('ready').disabled = busy || !!live; $('express').disabled = busy || !!live || !piece || !canExpress(chosen());
 }
 function halt() { if (live && !take?.r) { first.stop(); take = null; } voice?.port.postMessage('stop'); live = null; buttons(); }
 const verdict = (r) => `Voto ${num(mark(r), 1)} · ${r.hit} note giuste su ${r.notes}${r.extra ? `, ${r.extra} di troppo` : ''} · scarto di tempo ${num(r.ms)} ms`;
 async function play() {
   if (live) { live.paused = !live.paused; live.wait = false; await (live.paused ? ctx.suspend() : ctx.resume()); return buttons(); }
-  await audio(); const fix = $('practised').checked ? piece.fix ?? NONE : NONE;
+  await audio(); const fix = { study: piece.fix, old: piece.fix, course: piece.course }[$('ready').value] ?? NONE;
   live = { t0: null, from: 0, paused: false, wait: false }; const me = live; buttons();
   if (take?.r && take.fix === fix) { begin(0); return; }
-  const mineTake = (take = { fix, frames: [], events: [], t: 0, seat: 0, r: null }), wall = performance.now(); $('msg').textContent = 'Le mani si preparano…';
+  const mineTake = (take = { fix, frames: [], events: [], t: 0, r: null }), wall = performance.now(); $('msg').textContent = 'Le mani si preparano…';
   const onChunk = (c) => {
     if (live !== me) return;
-    mineTake.frames.push(...c.frames); mineTake.events.push(...c.events); mineTake.t = c.t; mineTake.seat = c.seat;
+    mineTake.frames.push(...c.frames); mineTake.events.push(...c.events); mineTake.t = c.t;
     if (me.t0 !== null) return send(c.events);
     const rate = c.t / ((performance.now() - wall) / 1000); mineTake.rate = rate;            // simulated seconds per second
     if (c.t > 1.2 && c.t >= piece.T * (1 - 0.85 * rate) || c.t >= piece.T) { begin(0); $('msg').textContent = `Dal vivo: ${piece.title}`; }
     else $('msg').textContent = `Le mani si preparano… ${num(Math.min(99, 100 * c.t / Math.max(1.2, piece.T * (1 - 0.85 * rate))))} %`;
   };
   try {
-    const r = await first.call({ job: { notes: piece.notes, fix, fps: FPS } }, onChunk); if (live !== me || !r) return;
+    const r = await first.call({ job: { notes: piece.notes, fix, set: piece.hand, fps: FPS } }, onChunk); if (live !== me || !r) return;
     mineTake.r = r; if (me.t0 === null) begin(0);
   } catch (e) { halt(); $('msg').textContent = `Errore: ${e.message}`; }
 }
@@ -197,6 +212,7 @@ const jump = (t) => { if (take && live?.t0 !== null && live) begin(Math.max(0, M
 
 // ---------------------------------------------------------------- practice
 async function practise() {
+  piece = versions.main;
   busy = true; let ended = false; const lanes = [first]; buttons();
   const n = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1)), t0 = performance.now(); let before = null, last = null;
   $('msg').textContent = `Preparo ${n} copie delle mani per studiare insieme…`;
@@ -207,11 +223,11 @@ async function practise() {
     const run = async (job) => { if (ended) return null; if (!idle.length) await new Promise((ok) => wait.push(ok)); const l = idle.pop(); try { return ended ? null : await l.call({ job }); } finally { idle.push(l); wait.shift()?.(); } };
     const clock = setInterval(() => { if (!ended) $('msg').textContent = `${last ? `Giro ${last.round}: voto ${num(before.mark, 1)} → ${num(last.mark, 1)}, errori per esecuzione ${num(before.wrong, 1)} → ${num(last.wrong, 1)}` : 'Prima lettura del brano'} · studia da ${Math.floor((performance.now() - t0) / 60000)} min ${Math.floor((performance.now() - t0) / 1000) % 60} s`; }, 500);
     try {
-      await study({ notes: piece.notes, fix: piece.fix ?? [], lanes: n < 3 ? 3 : n, seconds: Infinity, seed: 1 + Math.floor(Math.random() * 1e6), stopped: () => ended,
+      await study({ notes: piece.notes, fix: piece.fix ?? piece.course ?? [], lanes: n < 3 ? 3 : n, seconds: Infinity, seed: 1 + Math.floor(Math.random() * 1e6), stopped: () => ended,
         play: (fix, jitter) => run({ notes: piece.notes, fix, jitter }),
-        onRound: (s) => { before ??= s; last = s; piece.fix = s.fix; if (s.fix.length) { mine.fix[piece.key] = { fix: s.fix, mark: s.mark }; keep(); } } });
+        onRound: (s) => { before ??= s; last = s; piece.fix = s.fix; if (s.fix.length) { mine.fix[piece.id] = { fix: s.fix, mark: s.mark, at: Date.now(), set: { ...piece.set, max: Number.isFinite(piece.set.max) ? piece.set.max : 0 } }; keep(); } } });
     } finally { clearInterval(clock); }
-    take = null; $('practised').checked = true;
+    take = null; if (last) piece.partial = null; if (piece.fix) { $('ready').options[0].disabled = false; $('ready').value = 'study'; }
     $('msg').textContent = last ? `Studio finito: voto ${num(before.mark, 1)} → ${num(last.mark, 1)}, errori per esecuzione ${num(before.wrong, 1)} → ${num(last.wrong, 1)}. Premi Suona per ascoltarlo.` : 'Studio interrotto prima della prima lettura.';
     $('info').textContent = `${last?.plays ?? 0} esecuzioni di prova${full ? ' · memoria del browser piena: lo studio non resta salvato' : ' · lo studio resta salvato in questo browser'}`;
   } catch (e) { $('msg').textContent = `Studio interrotto: ${e.message}`; }
@@ -251,7 +267,7 @@ function show(t) {
   const f = take?.frames[Math.max(0, Math.min(take.frames.length - 1, Math.round(t * FPS)))];
   if (!f) { seatAt(still.seat); return draw(still); }
   const glow = {}; for (const e of take.events) { if (e.t > t) break; glow[e.midi] = e.type === 'strike' ? 1 : 0; }
-  seatAt(take.seat); draw(f, glow);
+  seatAt(f.seat); draw(f, glow);
 }
 async function pace(t) {                                             // the computing must stay ahead of the clock
   if (!live || live.paused || take.r) return;
@@ -271,14 +287,16 @@ function loop() {
 try {
   mj = await loadMujoco(); first = new Lane();
   const read = async (f) => { const r = await fetch(`../${f}`, /\.(xml|json)$/.test(f) ? { cache: 'no-cache' } : {}); if (!r.ok) throw new Error(`manca ${f}`); return new Uint8Array(await r.arrayBuffer()); };
-  ({ model, data, cfg } = await loadModel(mj, read)); nmus = (model.nu - 8) / 2; saved = JSON.parse(new TextDecoder().decode(await read('piano/practice.json')));
+  ({ model, data, cfg } = await loadModel(mj, read)); nmus = (model.nu - 8) / 2; const json = async (f) => JSON.parse(new TextDecoder().decode(await read(f)));
+  saved = await json('piano/practice.json'); course = await json('piano/course.json');
   for (let v = 30; v <= 120; v += 10) $('speed').add(new Option(`${v} %`, v, v === 100, v === 100));
+  if (Object.values(mine.fix).some((f) => !f.set)) { label(Object.values(mine.pieces), cfg, mine.fix); for (const f of Object.values(mine.fix)) f.set ??= { speed: 0, max: 0 }; keep(); }   // speed 0: not found, do not look again
   list('elise'); build(); await first.ready; await pick(); addEventListener('resize', resize); resize();
   $('play').onclick = play; $('stop').onclick = halt; $('study').onclick = practise; $('load').onclick = () => $('file').click();
   $('file').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openMidi(f); };
-  $('score').onchange = () => { $('speed').value = 100; $('max').value = 0; $('msg').textContent = 'Pronto.'; pick(); };
-  $('speed').onchange = $('max').onchange = () => { $('msg').textContent = 'Pronto.'; pick(); };
-  $('practised').onchange = () => { take = null; drawRoll(); };
+  $('score').onchange = () => { $('msg').textContent = recall() || 'Pronto.'; pick(); };
+  $('speed').onchange = $('max').onchange = $('express').onchange = () => { $('msg').textContent = 'Pronto.'; pick(); };
+  $('ready').onchange = () => { take = null; piece = $('ready').value === 'old' ? versions.old : versions.main; drawRoll(); };
   addEventListener('dragover', (e) => { e.preventDefault(); if (!busy && !live) document.body.classList.add('drop'); });
   addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
   addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f && !busy && !live) openMidi(f); });
