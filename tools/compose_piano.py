@@ -164,11 +164,6 @@ def main():
             for g in list(body.findall("geom")):
                 if g.get("name") in ("humerus_r", "humerus_coll_r"):
                     body.remove(g)
-        # MyoHand allows 25 deg toward the thumb and only 10 toward the little finger, the reverse of a real wrist
-        # (radial 20, ulnar 30: AAOS normal values), and a pianist's hand in front of the body needs the ulnar side
-        for j in a.iter("joint"):
-            if j.get("name") == "deviation_r":
-                j.set("range", "-0.523599 0.349066")
         side_y = BODY_Y + (-1 if side == "R" else 1) * SHOULDER_Y
         root = [u + s for u, s in zip(nums(a.get("pos")), SHIFT)]
         elbow = [root[0] + ELBOW_FROM_ROOT[0], root[1] + ELBOW_FROM_ROOT[1], root[2] + ELBOW_FROM_ROOT[2]]

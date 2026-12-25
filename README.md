@@ -21,6 +21,7 @@ No build step: a static page plus a small Python toolchain to compose the model.
   on every bone, the distal radius load, the joint-stop torques (volar plates) and the muscle-tendon forces, and
   compares them with thresholds from the literature. Injuries change the model: a torn tendon stops pulling, a torn
   volar plate lets the joint hyperextend, a fracture brings pain inhibition, a cut bleeds.
+  A hammer blow reddens, bruises, grazes or splits the skin, depending on the peak force.
 - **Soft tissue.** Deformable fingertip pulps (MuJoCo flexcomp), calibrated on measured pulp stiffness.
 - **Blood.** A 1D pulsatile network (109 nodes, 98 vessels, 18 capillary beds) with Poiseuille resistance, Starling
   collapse and gravity. Pressed skin blanches, capillary refill and the Allen test behave as measured, a cuff causes
