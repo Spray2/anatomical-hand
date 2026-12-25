@@ -31,6 +31,6 @@ console.log(`best run: ${best.run}`);
 if (flags.includes('-v')) for (const { n, s, dt } of best.r.rows) console.log(n.hand, n.midi, `finger ${n.finger}`, `t ${n.t.toFixed(2)}`, s ? `${(1000 * dt).toFixed(0)} ms, ${n.v.toFixed(2)} -> ${s.v.toFixed(2)} m/s` : 'missed');
 if (flags.includes('--save')) {
   const file = `${PUB}piano/practice.json`, all = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {};
-  all[what] = { run: best.run, fix: best.used.map(([i, c]) => [i, Object.fromEntries(Object.entries(c).map(([k, v]) => [k, +v.toFixed(5)]))]) };
+  all[what] = { run: best.run, fix: best.used };                  // full precision: contacts amplify a rounding of 1e-8 into other notes
   fs.writeFileSync(file, JSON.stringify(all));
 }

@@ -67,7 +67,9 @@ ischaemic motor nerve block after 30–46 min (Hofmeijer 2013). Endurance test i
 
 **2026-12-25 — piano study (branch only).** `public/piano/`: 88 physical keys, two mirrored hands driven by their muscles,
 string-and-hammer sound without samples. Plays "Ode to Joy" with both hands (78 of 78 notes, none extra) and the
-opening of "Für Elise" (25 of 26, 4 extra); wide left-hand leaps still fail. Open: own project or not, arm model, a planner or learning for harder scores.
+opening of "Für Elise" (25 of 26, 5 extra). The arms have shoulder, elbow and forearm rotation (joint motors with human
+strength); arm weight gives fortissimo (hammer 4.2 m/s). Open: own project or not, shoulder and elbow muscles, a planner
+or learning for harder scores, and the wrist deviation range of the main model (see `NOTES.md`, "Il braccio").
 
 ## Open items
 

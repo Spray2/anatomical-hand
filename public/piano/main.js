@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import loadMujoco from '../vendor/mujoco/mujoco.js';
-import { Player } from './player.js?v=2';
+import { Player } from './player.js?v=3';
 import { Action } from './action.js?v=1';
 import { SCORES, toNotes, fiveFinger } from './scores.js?v=2';
 
@@ -41,7 +41,7 @@ function build() {
     const n = name('GEOM', i), t = model.geom_type[i], s = model.geom_size.slice(3 * i, 3 * i + 3); let g, mat;
     if (n.startsWith('key')) { g = new THREE.BoxGeometry(2 * s[0], 2 * s[1], 2 * s[2]); mat = (model.geom_rgba[4 * i] > 0.5 ? white : black).clone(); }
     else if (n.includes('_pad_')) { g = new THREE.SphereGeometry(1, 20, 14); g.scale(s[0], s[1], s[2]); mat = pad; }
-    else if (t === 7 && model.geom_group[i] === 0 && !/humerus/.test(n)) {
+    else if (t === 7 && model.geom_group[i] === 0) {
       const m = model.geom_dataid[i]; mat = bone;
       if (!cache.has(m)) {
         const va = model.mesh_vertadr[m], vn = model.mesh_vertnum[m], fa = model.mesh_faceadr[m], fn = model.mesh_facenum[m]; g = new THREE.BufferGeometry();
@@ -67,7 +67,7 @@ function draw(f) {
   }
   const W = data.wrap_xpos, obj = data.wrap_obj, adr = data.ten_wrapadr, cnt = data.ten_wrapnum, a = new THREE.Vector3(), b = new THREE.Vector3(), m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), rest = new THREE.Color(0x8a5450), hot = new THREE.Color(0xff3a16);
   let n = 0;
-  for (let k = 0; k < model.nu - 6; k++) {
+  for (let k = 0; k < 2 * player.nmus; k++) {
     const t = model.actuator_trnid[2 * k], act = f.a[k];
     for (let w = adr[t]; w < adr[t] + cnt[t] - 1 && n < maxSeg; w++) {
       if (obj[w] === -2 || obj[w + 1] === -2) continue;                                  // pulley: the branches are separate
@@ -85,7 +85,7 @@ async function compute(key, practised = true, progress = () => {}) {
   const frames = [], events = [], glow = {}, dt = model.opt.timestep, T = player.duration; let next = 0, wall = performance.now();
   while (data.time < T) {
     player.step(); action.step(data.time, dt, data.qpos, data.qvel, (e) => { events.push(e); glow[e.midi] = e.type === 'strike' ? 1 : 0; });
-    if (data.time >= next) { next += 1 / FPS; frames.push({ q: Float64Array.from(data.qpos), a: Float32Array.from(data.ctrl.slice(0, model.nu - 6)), glow: { ...glow } }); }
+    if (data.time >= next) { next += 1 / FPS; frames.push({ q: Float64Array.from(data.qpos), a: Float32Array.from(data.ctrl.slice(0, 2 * player.nmus)), glow: { ...glow } }); }
     if (performance.now() - wall > 60) { progress(data.time / T); await new Promise((r) => setTimeout(r)); wall = performance.now(); }
   }
   const r = player.review(events.filter((e) => e.type === 'strike'), false);
@@ -123,7 +123,7 @@ try {
   action = new Action(cfg, (k) => { const j = player.id('JOINT', `key${k}`); return { q: model.jnt_qposadr[j], v: model.jnt_dofadr[j] }; });
   for (const [k, s] of Object.entries(LIST)) $('score').add(new Option(s.title, k));
   build(); player.load(toNotes(LIST.ode)); player.reset();
-  const still = { q: Float64Array.from(data.qpos), a: new Float32Array(model.nu - 6), glow: {} };
+  const still = { q: Float64Array.from(data.qpos), a: new Float32Array(2 * player.nmus), glow: {} };
   $('play').disabled = false; $('msg').textContent = 'Pronto. La prima volta il brano va calcolato: circa la sua durata.';
   let hold = false; window.__piano = { compute, show, get take() { return take; }, freeze: () => (hold = true), camera, controls, V };
   draw(still);

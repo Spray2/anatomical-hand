@@ -1577,3 +1577,41 @@ in ritardo perché inseguiva ogni nota.
   arriva 111 ms tardi. A 42 battute invece di 60 il risultato è lo stesso (F1 0,91): il limite è il gesto, non solo la
   velocità. Mancano rotazione dell'avambraccio, apertura vera del mignolo e pedale.
 - La dinamica non cambia: massimo 2,3 m/s al martelletto.
+
+## Il braccio (2026-12-25, l'utente: "se il limite è la mancanza delle altre parti del braccio procedi")
+
+**Prima la verifica.** Con il carrello di prima, un braccio ideale (6–30 volte più rigido) non migliora Per Elisa: il
+Sol#3 mancante era un errore del percorso, che non portava la mano abbastanza avanti per un pollice sui tasti neri
+(corretto: 26 su 26, sempre con 4 tasti di troppo). Il fortissimo invece dipende dal braccio: con un colpo di 12 mm verso il
+basso il martelletto passa da 2,3 a 2,8 m/s con il carrello morbido e a 4,5 con uno rigido.
+
+- **Modello** (`tools/compose_piano.py`; il carrello è in `build/piano_duo.carriage_v1.xml`). Omero di MyoHand appeso a una
+  spalla fissa: tre cerniere, più il gomito; la rotazione dell'avambraccio e il polso sono quelli di MyoHand, mossi dai
+  suoi muscoli. Spalla e gomito sono motori limitati alla forza umana (Saul et al. 2015, tab. 2: gomito 57,0/40,4 N·m,
+  spalla in abduzione 45,4) con 25 ms di ritardo. **Stime:** forza nelle altre direzioni della spalla, ritardo, spalle a
+  19 cm dal centro, gomito che verso l'interno si ferma a 14° (c'è il busto).
+- **Posto a sedere:** il busto si centra sulle due mani, brano per brano (`seat`). Con il busto fermo a metà tastiera il
+  gomito destro finiva 12 cm dentro il petto.
+- **Deviazione del polso, da verificare anche nella mano principale.** MyoHand concede 25° verso il pollice e 10° verso il
+  mignolo; in una persona è il contrario (circa 20° e 30°, valori clinici AAOS). Misurato: +0,17 rad sposta il dito medio
+  verso il pollice. Corretto solo nel modello del pianoforte; `myohand_r.xml` non è toccato.
+- **Controllo** (`player.js`). Sette giunti (spalla 3, gomito, rotazione, polso 2) portano il palmo dove serve con
+  l'assetto di prima (minimi quadrati smorzati). I motori ricevono la dinamica inversa, il peso sui tasti e un termine
+  integrale lento: senza, il palmo restava 5 mm alto e il mignolo non arrivava al suo tasto (19 → 0–3 di troppo nell'Inno).
+- **Fortissimo** (`strokeAt`): sopra 1 m/s il braccio si alza e cade con il colpo, fino a 6 mm; torna su in 0,4 s (con
+  0,18 il tasto risuonava).
+
+| Prova (`tests/piano_probe.mjs`) | Carrello | Braccio |
+|---|---|---|
+| Inno alla gioia, 78 note | 78, 0 di troppo, 17 ms, 2,4 dB | 78, 0 di troppo, 16 ms, 2,6 dB (seconda esecuzione) |
+| Cinque dita, 8 note/s | 50 su 50, 10 ms | 50 su 50, 13 ms (seconda esecuzione) |
+| Cinque dita, 4 note/s | 50 su 50 | 50 su 50, 7 ms (terza esecuzione) |
+| Per Elisa, 26 note | 25, 4 di troppo (F1 0,91); con il percorso corretto 26 e 4 | 25, 5 di troppo (F1 0,89), migliore di 8 |
+| Martelletto, chiesti 4 m/s | 2,3 m/s | 4,2 m/s, nessun tasto di troppo |
+
+- **Ripetibilità** (±1 ms a caso): Per Elisa 24–25 giuste e 5–6 di troppo in 5 prove; Inno 78 giuste e 1–3 di troppo in 3
+  prove (con il carrello 0: il braccio vero è un po' meno preciso). Le correzioni si salvano ora a precisione piena:
+  arrotondate a 1e-8 davano una nota diversa in Per Elisa.
+- **Cosa non è fatto.** Muscoli di spalla e gomito; i muscoli dell'avambraccio che partono dall'omero restano fissati
+  all'avambraccio; scapola e busto fermi; pianissimo sotto 0,8 m/s impreciso (chiesti 0,4). La regressione della pagina
+  principale non è stata eseguita: nessun suo file è cambiato.
