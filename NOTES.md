@@ -139,7 +139,7 @@ Provata dopo ogni gesto, in modalità Muscoli, col braccio abbassato e premendo 
 - **Niente meccanismo estensore**: lombricali e interossei agiscono solo sulle nocche. Nella mano vera estendono anche
   le falangi.
 - **Escursioni del modello più strette di quelle reali**: il polso va da −45° a +45° (reale: 70–80°) e la
-  deviazione da −10° a +25°.
+  deviazione da −10° a +25° (dal 2026-12-25 da −30° a +20°: vedi "Limiti di deviazione del polso").
 - **Elasticità passiva lineare**: le rigidezze delle falangi, del pollice, del polso e dell'avambraccio sono stime. I
   tessuti veri sono non lineari e più rigidi vicino ai limiti articolari (Esteki e Mansour 1996).
 - **Tessuti molli rigidi**: polpastrelli e palmo sono capsule ed ellissoidi rigidi, senza deformazione né pressione
@@ -594,7 +594,7 @@ il flessore profondo del medio rotto, il dito vero si chiude e quello simulato n
    - Riferimento: "Calibra aperta", oppure, finché non la si preme, il 6° fotogramma dopo che la mano entra in vista.
    - `HandIK.solveWrist`: le tre cerniere del modello (prono-supinazione nel radio, deviazione e flessione nel
      semilunare) ruotano il palmo come R1 R2 R3 attorno agli assi di riposo. Si risolve con Gauss-Newton sulle
-     immagini dei tre assi del palmo, dentro i limiti del modello: flessione ±45°, deviazione −10/+25°,
+     immagini dei tre assi del palmo, dentro i limiti del modello: flessione ±45°, deviazione −10/+25° (ora −30/+20°),
      prono-supinazione ±90°.
    - Esattezza sui punti del modello stesso, 4 pose combinate anche con dita flesse: errore 0,00°.
    - Pulsante "Segui il polso" per spegnerlo.
@@ -1014,7 +1014,7 @@ Review di sola lettura con un agente Fable 5.2, su richiesta dell'utente. I dife
   | esatto, pesi 1/kt, λ 1e-2 | 3 / 4 / 1 / 1 | 2,8° |
 
   - I pesi per articolazione aiutano le dita, ma fanno cedere il polso sotto il manubrio:
-    - 1/kt: flessione 45° e deviazione 25°, cioè a fine corsa;
+    - 1/kt: flessione 45° e deviazione 25°, cioè a fine corsa (allora);
     - 1/√kt: flessione 19°, e a 5 kg compare una frattura.
   - Per questo non sono usati.
 - **Partenza dal pugno** (stesse pose, 1,5 s di pugno prima di ogni bersaglio): Gauss-Seidel 4 / 2 / 4 / 1, esatto
@@ -1660,3 +1660,52 @@ l'urto è libero: come primo colpo a pagina appena aperta, quello da 5 kg può a
 4 m/s dava il livido al 101% della soglia, quindi un esito fragile: lo scenario `hammer` ora usa 3 m/s (100 N, nessuna
 lesione). È nuovo `hammer9ms` (9 m/s, pelle spaccata). I valori di riferimento di questi due sono aggiornati a mano,
 e la metà pagina è stata ripetuta per intero sulla versione finale: 73 superati, nessun FAIL. Metà Python non ripetuta: il modello non è cambiato.
+
+# Limiti di deviazione del polso (2026-12-25)
+
+Errore trovato lavorando alle mani che suonano il pianoforte: MyoHand lascia piegare il polso 25° verso il pollice e 10°
+verso il mignolo. In una persona è il contrario: 20° radiali e 30° ulnari (valori normali AAOS, di riferimento e non
+medie di popolazione).
+
+**Verificato sul modello.** Il positivo è verso il pollice: a +10° la nocca del medio va di 12 mm verso l'indice, a −10°
+di 13 mm verso il mignolo. I muscoli concordano: accorciandosi ECRL (radiale, braccio 24 mm) porta il polso verso +, ECU
+(ulnare, 28 mm) verso −. È sbagliato solo il limite, non l'asse. L'origine (un segno scambiato nella conversione da
+MoBL-ARMS) è un'ipotesi.
+
+**Correzione** (`tools/compose_hand.py`, `WRIST_DEV_RANGE`): da −10/+25° a −30/+20°. Prima della modifica lo script
+rigenera il modello identico, quindi le differenze vengono solo da qui: il limite e il `lengthrange` di 15 muscoli (i 14
+estrinseci delle dita e APL, calcolati su una griglia che comprende il polso), quasi tutti sotto 1,5 mm; di più EDM
+(−5,5), EDC5 (−4,0), EDC4 (−3,1) e APL (+7,2 mm sul massimo). Modello precedente: `build/myohand_r.deviation_v1.xml`.
+
+**Prova** (pagina, 2,5 s per posa, tenuta dai muscoli):
+
+| obiettivo | raggiunto |
+|---|---|
+| −30° | −30,0° |
+| −28° | −28,7° (oscilla di 1°) |
+| −15° | −15,1° |
+| +15° | 14,9° |
+| +20° | 20,0° |
+| −28° con flessione 30° | −27/−28°, flessione 26,7° |
+| ±, con estensione 30° | entro 1° |
+
+Con il polso flesso di 30° le dita e il pollice sbagliano di più (fino a 16–30°), ma succedeva già prima: +18° e 30° di
+flessione davano 42° di errore al pollice nel modello vecchio, 28–30° ora.
+
+**Non cambiato:** il `lengthrange` di ECU, ECRL e degli altri muscoli del polso viene da MyoSim. Ai nuovi estremi ECU ed
+ECRL ne escono di pochi mm, ma tutti i muscoli restano tra 0,6 e 1,3 della lunghezza ottimale (forza presente), quindi
+non l'ho allargato. La webcam (`twin.js`) legge i limiti dal modello; nessun gesto usa la deviazione. La flessione resta
+±45°, più stretta di quella reale (70–80°).
+
+**Regressione completa** (Windows): 92 superati, 3 CHANGED, nessun FAIL. Le tre righe sono l'effetto atteso di 20° in più
+verso il mignolo, su muscoli che tengono le lunghezze di MyoSim:
+
+| muscolo | lunghezza normalizzata prima | ora |
+|---|---|---|
+| ECRL | 0,788–1,118 | 0,795–1,190 |
+| ECU | 0,762–1,040 | 0,670–1,018 |
+| EPB | 0,776–1,045 | 0,790–1,107 |
+
+ECU è il più toccato: nelle pose estreme combinate (verso il mignolo e in estensione) la sua forza attiva scende a circa
+un quarto del massimo; la soglia di FAIL è 0,65. I tre valori di riferimento sono aggiornati a mano in `baseline.json`. Il
+manubrio si solleva ancora fino a 3 kg; con 1 kg sale 16,5 cm invece di 17,3.
