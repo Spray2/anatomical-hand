@@ -1,4 +1,4 @@
-// The fingers of the method books for scales: 1 2 3, thumb under, 1 2 3 4, thumb under. A scale is known by where its two thumbs go;
+// The fingers of the method books for scales and broken chords. Scales: 1 2 3, thumb under, 1 2 3 4, thumb under. A scale is known by where its two thumbs go;
 // the other fingers count up from the thumb (right hand, going up) or down to it (left hand). Runs of a melody that follow a scale get
 // these fingers whatever they cost, because hands and pupils have learnt them.
 // Thumbs, by degree of the scale: Chang, Fundamentals of Piano Practice, table 1.III.5.a (major keys), and the list of the piano classes
@@ -40,6 +40,21 @@ export function runFingers(midis, hand, key = null) {
   return f;
 }
 
+// Broken chords over more than an octave, from the root up or down to it: fingers of root, third and fifth (same Evansville list).
+// The outermost note takes 5 instead of the thumb.
+const ARP = { usual: ['123', '142'], black: ['412', '214'], bflat: ['412', '421'], bflatm: ['231', '421'] };
+const chordOf = (root, minor) => (root === 10 ? (minor ? 'bflatm' : 'bflat') : (minor ? [1, 6, 8] : [1, 3, 8]).includes(root) ? 'black' : 'usual');
+export function chordFingers(midis, hand) {
+  const n = midis.length, up = midis[1] > midis[0], low = Math.min(midis[0], midis[n - 1]), out = hand === 'R' ? (up ? n - 1 : 0) : (up ? 0 : n - 1);
+  for (const [minor, tones] of [[false, [0, 4, 7]], [true, [0, 3, 7]]]) {
+    const seq = midis.map((_, i) => { const k = up ? i : n - 1 - i; return low + 12 * Math.floor(k / 3) + tones[k % 3]; }); if (seq.some((m, i) => m !== midis[i])) continue;
+    const set = ARP[chordOf(low % 12, minor)][hand === 'R' ? 0 : 1], f = midis.map((m) => Number(set[tones.indexOf((m - low) % 12)]));
+    if (f[out] === 1 && (midis[out] - low) % 12 === 0) f[out] = 5;
+    return f;
+  }
+  return null;
+}
+
 // notes of one hand, in order -> Map(note -> finger) for the runs found among them
 export function scaleRuns(notes, hand, key = null) {
   const wish = new Map(), alone = (i) => (!i || notes[i].t - notes[i - 1].t > 0.03) && (i + 1 >= notes.length || notes[i + 1].t - notes[i].t > 0.03);
@@ -51,6 +66,12 @@ export function scaleRuns(notes, hand, key = null) {
       let b = j, f = null; while (b - a + 1 >= MIN && !(f = runFingers(notes.slice(a, b + 1).map((n) => n.midi), hand, key))) b--;
       if (f) { f.forEach((x, k) => { if (!wish.has(notes[a + k])) wish.set(notes[a + k], x); }); a = b; } else a++;
     }
+    i = Math.max(j, i + 1);
+  }
+  for (let i = 0; i + 1 < notes.length;) {
+    const dir = Math.sign(notes[i + 1].midi - notes[i].midi); let j = i;
+    while (j + 1 < notes.length && alone(j) && alone(j + 1) && notes[j + 1].t - notes[j].t < GAP && dir && Math.sign(notes[j + 1].midi - notes[j].midi) === dir && [3, 4, 5].includes(Math.abs(notes[j + 1].midi - notes[j].midi))) j++;
+    if (j - i + 1 >= 5) { const f = chordFingers(notes.slice(i, j + 1).map((n) => n.midi), hand); if (f) f.forEach((x, k) => { if (!wish.has(notes[i + k])) wish.set(notes[i + k], x); }); }
     i = Math.max(j, i + 1);
   }
   return wish;

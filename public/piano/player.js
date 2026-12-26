@@ -60,14 +60,14 @@ const PXB = { 1: 0.062, 2: 0.080, 3: 0.082, 4: 0.080, 5: 0.072 }; // on black ke
 const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
 
 // Where the thumb passes under 2, 3 or 4, or they pass over it: single notes, the thumb on the far side of the other finger, at most three
-// semitones away. pass: this thumb may play under the hand; run: the notes around it, played with the settings of `pass` in HANDS.
+// semitones away (four or five in broken chords: there the hand has to move, the thumb does not reach). pass: this thumb may play under the hand; run: the notes around it, played with the settings of `pass` in HANDS.
 function markPasses(mine, H) {
   const single = mine.map((n, i) => !(i && n.t - mine[i - 1].t < 0.03) && !(mine[i + 1] && mine[i + 1].t - n.t < 0.03));
   for (const n of mine) n.pass = n.run = false;
   for (let i = 1; i < mine.length; i++) {
     const a = mine[i - 1], b = mine[i], [th, o] = a.finger === 1 ? [a, b] : [b, a], d = (H.s === 'R' ? 1 : -1) * (th.midi - o.midi);
-    if (!single[i] || !single[i - 1] || b.t - a.t > 1 || th.finger !== 1 || o.finger < 2 || o.finger > 4 || th.k.black || d < 1 || d > 3) continue;
-    th.pass = true; for (let j = Math.max(0, i - 4); j < Math.min(mine.length, i + 4); j++) if (Math.abs(mine[j].t - b.t) < 2) mine[j].run = true;
+    if (!single[i] || !single[i - 1] || b.t - a.t > 1 || th.finger !== 1 || o.finger < 2 || o.finger > 4 || d < 1 || d > 5) continue;
+    th.pass = d < 4 && !th.k.black; for (let j = Math.max(0, i - 4); j < Math.min(mine.length, i + 4); j++) if (Math.abs(mine[j].t - b.t) < 2) mine[j].run = true;
   }
 }
 
@@ -224,7 +224,7 @@ export class Player {
     o.fly = (prev && t < prev.t1 ? 0 : 1) * (n ? ease((n.t0 - t - 0.03) / 0.04) : 1);
     o.z = o.top + h + (arm.z ?? 0) * (prev && t < prev.t1 ? 0 : 1);
     if (!n || n.t0 - t > 0.3) o.z += P.idle * (prev ? ease((t - prev.t1) / 0.15) : 1) * (n ? ease((n.t0 - t - 0.3) / 0.1) : 1);
-    if (F.f === 1 && P.tuck) {                                       // under the hand the thumb stays low over the white keys: higher up it would go through the fingers above it
+    if (F.f === 1 && P.tuck && F.notes.some((n) => n.pass && Math.abs(n.t - t) < 0.8)) {                                       // under the hand the thumb stays low over the white keys: higher up it would go through the fingers above it
       const low = o.top + P.tuck, u = ease((50 - H.sg * (o.y - arm.y) * 1000) / 15); if (o.z > low) o.z += (low - o.z) * u;
     }
     return o;
