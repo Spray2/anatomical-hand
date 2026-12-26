@@ -1,9 +1,10 @@
 // From plain notes (a MIDI file) to a part these hands can play: which hand, which finger, and what has to be left out.
 // Both choices are beam searches over the onsets of the piece. The costs are ESTIMATES in arbitrary units, built on what this
 // model can do rather than on a teacher's rules: fingers reach as far as HANDS in player.js says (measured), the arm carries the
-// hand between positions (no thumb-under), a released finger needs about 0.15-0.24 s before it plays again.
-import { HANDS, HAND } from './player.js?v=9';
+// hand between positions, scales take the fingers of the method books (scales.js), a released finger needs about 0.15-0.24 s before it plays again.
+import { HANDS, HAND } from './player.js?v=10';
 import { hammerSpeed } from './scores.js?v=4';
+import { scaleRuns, keyOf } from './scales.js?v=1';
 
 const WHITE = 23.5, BEAM = 80, TOGETHER = 0.03;                    // mm per white key; onsets closer than this are one chord
 const TRAVEL = { base: 0.08, perMetre: 0.8 };                       // s, the arm's time for a move, as in player.load (move, dist)
@@ -70,8 +71,8 @@ const SUBSETS = {}; for (let m = 1; m < 32; m++) { const f = [1, 2, 3, 4, 5].fil
 const WEAK = { 1: 0.15, 2: 0, 3: 0, 4: 0.25, 5: 0.35 }, ONBLACK = { 1: 1.6, 2: 0, 3: 0, 4: 0, 5: 0.7 };
 // Beam search; a state keeps the arm's position, the last key and time of each finger, and the cost so far.
 // y(midi): key position in mm, positive to the player's left; black(midi)
-export function fingerHand(notes, hand, y, black, set = HAND) {
-  if (!notes.length) return notes; if (HANDS[set].risk) return fingerByRisk(notes, hand, y, black, set, { risk: HANDS[set].risk });
+export function fingerHand(notes, hand, y, black, set = HAND, key = null) {
+  if (!notes.length) return notes; if (HANDS[set].risk) return fingerByRisk(notes, hand, y, black, set, { risk: HANDS[set].risk, wish: HANDS[set].books ? scaleRuns(notes, hand, key) : null });
   const { nat: NAT, reach } = HANDS[set];
   const sg = hand === 'R' ? 1 : -1, groups = groupsOf(notes);
   let beam = [{ cost: 0, arm: null, t: -9, last: {}, path: null }];
@@ -105,29 +106,35 @@ export function fingerHand(notes, hand, y, black, set = HAND) {
 // (tools/piano_fingers.mjs). What decides, per note: which finger on which colour, how long that finger had to get ready, how fast the arm runs.
 export const FACTS = ['1w', '2w', '3w', '4w', '5w', '1b', '2b', '3b', '4b', '5b', 'same key < .2 s', 'same key < .3 s', 'other key < .3 s', 'other key < .6 s',
   'arm speed', 'arm speed > .2 m/s', 'arm way', 'out of reach', 'off place 1', 'off place 2', 'off place 3', 'off place 4', 'off place 5', '2 notes', '3 notes', '4 notes', 'other colour'];
+const PASS = 3;                                                     // semitones the thumb passes at most: a tone, or the augmented second of minor scales
 const pos = (x) => Math.max(0, x);
+// o.wish: fingers of the method books for some of the notes (scales.js), kept unless they cost BOOKS errors more than others
 // o.risk: weight of each fact; o.play: the fingers are already chosen, only count; o.noise(): added to a choice, to try unusual ones; o.log(note, facts)
-export function fingerByRisk(notes, hand, y, black, set, { risk, play = false, noise = null, log = null }) {
-  const { nat: NAT, reach, shift: SHIFT } = HANDS[set], sg = hand === 'R' ? 1 : -1, groups = groupsOf(notes);
+export function fingerByRisk(notes, hand, y, black, set, { risk, play = false, noise = null, log = null, wish = null }) {
+  const { nat: NAT, reach, shift: SHIFT, books: BOOKS = 0, under = null } = HANDS[set], sg = hand === 'R' ? 1 : -1, groups = groupsOf(notes);
   let beam = [{ cost: 0, arm: null, t: -9, last: {}, black: 0, path: null }];
   for (const g of groups) {
     const ns = g.notes.sort((a, b) => sg * (a.midi - b.midi)), next = [], dark = ns.some((n) => black(n.midi)) ? 1 : 0;
     for (const s of beam) for (const fs of play ? [ns.map((n) => n.finger)] : SUBSETS[ns.length]) {
       let lo = -1e9, hi = 1e9, rest = 0;
-      ns.forEach((n, i) => { const f = fs[i], r = reach[f][black(n.midi) ? 1 : 0], a = y(n.midi) - sg * r[0], b = y(n.midi) - sg * r[1]; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); rest += (y(n.midi) - sg * NAT[f] * WHITE) / ns.length; });
+      ns.forEach((n, i) => { const f = fs[i], r = f === 1 && under !== null && ns.length === 1 && !black(n.midi) ? [under, 80] : reach[f][black(n.midi) ? 1 : 0], a = y(n.midi) - sg * r[0], b = y(n.midi) - sg * r[1]; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b)); rest += (y(n.midi) - sg * NAT[f] * WHITE) / ns.length; });
       const out = pos(lo - hi); if (out) lo = hi = (lo + hi) / 2;
       // the hand stays where it is if its fingers get there, or goes where they are at ease: the search tries both and looks at what comes next
       const stay = Math.max(lo, Math.min(hi, s.arm ?? rest)), ease = Math.max(lo, Math.min(hi, rest));
       for (const arm of Math.abs(stay - ease) < 4 || play ? [stay] : [stay, ease]) {
       const d = s.arm === null ? 0 : Math.abs(arm - s.arm), v = Math.min(800, d / Math.max(0.05, g.t - s.t));   // mm, mm/s
-      let cost = s.cost + (noise ? noise() : 0) + 0.0005 * Math.abs(arm - rest);
+      let cost = s.cost + (wish ? BOOKS * ns.reduce((a, n, i) => a + (wish.has(n) && wish.get(n) !== fs[i]), 0) : 0) + (noise ? noise() : 0) + 0.0005 * Math.abs(arm - rest);
       // as taught to beginners: stay in one position (one finger per key) as long as the music allows, and move it at rests and long notes;
-      // no finger slides to another key, and higher notes take higher fingers (these hands do not pass the thumb under). ESTIMATES
+      // no finger slides to another key, and higher notes take higher fingers, unless the thumb passes under 2, 3 or 4 to a white key close by
+      // (or they pass over it): from set 6 on, before that the thumb was not allowed under. ESTIMATES
       if (s.arm !== null) {
         const calm = g.t - s.t > 0.6 ? 0.5 : 1; if (d > 6) cost += SHIFT * calm;
         ns.forEach((n, i) => { const was = s.last[fs[i]]; if (was && was.midi !== n.midi && was.t === s.t) cost += 2 * SHIFT; });
         ns.forEach((n, i) => { for (const f of [1, 2, 3, 4, 5]) if (f !== fs[i] && s.last[f]?.midi === n.midi && g.t - s.last[f].t < 1) cost += SHIFT; });   // a key that comes back keeps its finger
-        if (ns.length === 1 && s.one && (ns[0].midi - s.one.midi) * sg * (fs[0] - s.one.f) < 0) cost += 2 * SHIFT * calm;
+        if (ns.length === 1 && s.one && (ns[0].midi - s.one.midi) * sg * (fs[0] - s.one.f) < 0) {
+          const [thumb, other, f] = fs[0] === 1 ? [ns[0].midi, s.one.midi, s.one.f] : [s.one.midi, ns[0].midi, fs[0]], pass = BOOKS && (fs[0] === 1 || s.one.f === 1) && f < 5 && !black(thumb) && Math.abs(thumb - other) <= PASS;
+          if (!pass) cost += 2 * SHIFT * calm;
+        }
       }
       ns.forEach((n, i) => {
         const f = fs[i], x = new Float64Array(FACTS.length), was = s.last[f], dt = g.t - (was?.t ?? -9); x[f - 1 + (black(n.midi) ? 5 : 0)] = 1;
@@ -155,10 +162,10 @@ export function arrange(tracks, cfg, { speed = 1, max = Infinity, set = HAND } =
   const key = Object.fromEntries(cfg.keys.map((k) => [k.midi, k])), y = (m) => 1000 * key[m].y, black = (m) => key[m].black;
   const all = tracks.flatMap((k) => k.notes), t0 = Math.min(...all.map((n) => n.t)), total = all.length;
   const cut = tracks.map((k) => ({ notes: k.notes.filter((n) => key[n.midi] && n.t - t0 < max).map((n) => ({ midi: n.midi, t: (n.t - t0) / speed, dur: Math.min(n.dur, max - (n.t - t0)) / speed, vel: n.vel })) }));
-  const split = splitHands(cut, y, set), notes = [], left = []; let fastest = 0;
+  const split = splitHands(cut, y, set), notes = [], left = [], tone = HANDS[set].books ? keyOf(split) : null; let fastest = 0;
   for (const hand of 'RL') {
     const { kept, out } = reduce(split.filter((n) => n.hand === hand), hand, y); left.push(...out);
-    fingerHand(kept, hand, y, black, set);
+    fingerHand(kept, hand, y, black, set, tone);
     const on = groupsOf(kept).map((g) => g.t); for (let i = 4; i < on.length; i++) fastest = Math.max(fastest, 4 / (on[i] - on[i - 4]));
     for (const n of kept) notes.push({ hand, midi: n.midi, finger: n.finger, t: n.t, dur: n.dur, v: hammerSpeed(Math.max(SOFTEST, Math.min(1, n.vel))) });
   }

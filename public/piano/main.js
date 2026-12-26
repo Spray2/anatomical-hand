@@ -7,9 +7,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import loadMujoco from '../vendor/mujoco/mujoco.js';
-import { loadModel } from './stage.js?v=5';
-import { BUILTIN, prepare, canExpress, studiesOf, label, borrow } from './pieces.js?v=4';
-import { HAND } from './player.js?v=9';
+import { loadModel } from './stage.js?v=6';
+import { BUILTIN, prepare, canExpress, studiesOf, label, borrow } from './pieces.js?v=5';
+import { HAND } from './player.js?v=10';
 import { parseMidi } from './midi.js?v=2';
 import { study, mistakes, mark } from './study.js?v=1';
 
@@ -95,7 +95,7 @@ function draw(f, glow = {}) {
 // ---------------------------------------------------------------- workers
 class Lane {                                                         // one worker, one job at a time
   constructor() {
-    this.w = new Worker(new URL('./worker.js?v=6', import.meta.url), { type: 'module' }); this.calls = new Map(); this.ids = 0;
+    this.w = new Worker(new URL('./worker.js?v=7', import.meta.url), { type: 'module' }); this.calls = new Map(); this.ids = 0;
     this.ready = new Promise((ok, no) => {
       this.w.onmessage = ({ data: m }) => {
         if (m.ready) return ok(this);
