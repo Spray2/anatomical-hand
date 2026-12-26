@@ -31,12 +31,18 @@ const WRIST = ['pro_sup_r', 'deviation_r', 'flexion_r'];
 //   stops taking its place in the hand (while the arm is still travelling) and aims at the key itself; quick: m, fingers lifted
 //   higher, up to this much, before notes that follow another of the hand by less than 0.25 s (pianists lift more at fast tempi: Dalla Bella
 //   & Palmer 2011, PMC3121738). All found by trial (ESTIMATES).
-export const HAND = 4;               // the set in use for new pieces
+// Set 5, for speed: with the hand still these fingers play 8 notes a second clean, so the hand now stays in one position as long as it can.
+//   nat, reach: measured again with the thumb along the key (every 4 mm, 6 kinds of key), 4 mm of margin: the thumb reaches 40-80 mm, not 58-70.
+//   snap, relMin, tail: a finger that plays again soon leaves its key at once: in snap of the time it has (at least relMin s), tail s after let-off.
+//   risk: errors to expect per note for each of FACTS in arrange.js (tools/piano_fingers.mjs, 60 pieces with 4 fingerings each, comparing
+//   different fingers on the same note; the weights of the single fingers cut by about half: with the hand still they do not show); shift: errors that avoiding a change of position is worth (ESTIMATE).
+export const HAND = 5;               // the set in use for new pieces
 export const HANDS = {
   1: { nat: { 1: 2, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: Object.fromEntries(Object.entries({ 1: [20, 54], 2: [2, 29], 3: [-12, 14], 4: [-28, -4], 5: [-35, -12] }).map(([f, r]) => [f, [r, r]])), out: 0, par: { smooth: 10 } },
   2: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3 } },
   3: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3, along: 3, firmT: 3, sideT: 5, deep: 0.044, inT: 0.02, inMix: 0.02 } },
-  4: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3, along: 3, firmT: 3, sideT: 5, deep: 0.044, inT: 0.02, inMix: 0, deepF: 0.044, front: 0.062, shape: 0.03, quick: 0.006 } } };
+  4: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3, along: 3, firmT: 3, sideT: 5, deep: 0.044, inT: 0.02, inMix: 0, deepF: 0.044, front: 0.062, shape: 0.03, quick: 0.006 } },
+  5: { nat: { 1: 2.1, 2: 1, 3: 0, 4: -1, 5: -1.6 }, reach: { 1: [[40, 80], [40, 84]], 2: [[-4, 24], [-4, 34]], 3: [[-24, 12], [-22, 12]], 4: [[-26, 4], [-34, 4]], 5: [[-40, -6], [-46, -6]] }, out: 0.002, shift: 0.15, risk: [0.02, 0.02, 0.12, 0.06, 0, 0.04, 0, 0.05, 0.12, 0.015, 0.043, 0, 0.057, 0.06, 0.1, 0.005, 0, 0.244, 0.018, 0, 0.054, 0.031, 0.023, 0, 0, 0, 0], par: { early: 0, smooth: 3, along: 3, firmT: 3, sideT: 5, deep: 0.044, inT: 0.02, inMix: 0, deepF: 0.044, front: 0.062, shape: 0.03, quick: 0.006, snap: 0.3, tail: 0.005, relMin: 0.02 } } };
 const POSE = { 1: [-0.1, 0.35, -0.1, -0.15], 2: [0.5, 0.05, 0.7, 0.35], 3: [0.5, 0, 0.75, 0.35], 4: [0.5, 0, 0.75, 0.35], 5: [0.45, -0.05, 0.6, 0.3] };
 const ELBOW_Y = -0.0074;            // m, right elbow from the hand's middle line in duo.xml's neutral posture
 const SHOULDER = 0.19;             // m from the middle of the body to the shoulder, as in tools/compose_piano.py
@@ -59,7 +65,7 @@ export class Player {
     this.jacR = new mj.DoubleBuffer(3 * model.nv);
     mj.mj_forward(model, data);
     this.hands = ['R', 'L'].map((s, h) => this.buildHand(s, h, nmus));
-    this.par = { kp: 1200, kt: 0.15, kd: 0.03, hover: 0.018, rel: 0.08, hold: 0.6, lam: 2e-5, pull: 0.5, kx: 350, bx: 3, fmax: 6, room: 1, smooth: 10, arc: 0.4, clear: 1, idle: 0.012, early: -0.015, stay: 0.02, away: 0.003, aim: 0.6, off: 0.24, gap: 0, xin: 0.008, xroom: 0.012, kpa: 600, kta: 200, kda: 0.05, ki: 1000, ahead: 0.002, att: 0.01, kw: 4, move: 0.08, lead: 0.006, arc0: 0.02, ff: 1, ffa: 0.7, lax: 20, set: 0.2, keep: 0.5, within: 1, margin: 4, slip: 0, mlead: 0.005, free: 0.03, wq: [1, 1, 1], side: 0.02, hand: HAND, along: 0, firmT: 1, sideT: 1, inT: 0, deep: 0, deepF: 0, front: 0, frontT: 0.062, shape: 0, quick: 0, inMix: 0, mixT: 0.35,  drop: 0.003, firm: 2, back: 0.4 };
+    this.par = { kp: 1200, kt: 0.15, kd: 0.03, hover: 0.018, rel: 0.08, hold: 0.6, lam: 2e-5, pull: 0.5, kx: 350, bx: 3, fmax: 6, room: 1, smooth: 10, arc: 0.4, clear: 1, idle: 0.012, early: -0.015, stay: 0.02, away: 0.003, aim: 0.6, off: 0.24, gap: 0, xin: 0.008, xroom: 0.012, kpa: 600, kta: 200, kda: 0.05, ki: 1000, ahead: 0.002, att: 0.01, kw: 4, move: 0.08, lead: 0.006, arc0: 0.02, ff: 1, ffa: 0.7, lax: 20, set: 0.2, keep: 0.5, within: 1, margin: 4, slip: 0, mlead: 0.005, free: 0.03, wq: [1, 1, 1], side: 0.02, hand: HAND, along: 0, firmT: 1, sideT: 1, inT: 0, deep: 0, deepF: 0, front: 0, frontT: 0.062, shape: 0, quick: 0, snap: 0, relMin: 0.03, tail: 0.03, inMix: 0, mixT: 0.35,  drop: 0.003, firm: 2, back: 0.4 };
     this.now = this.par; this.notes = []; this.fix = new Map(); this.best = new Map(); this.time0 = 0;
   }
   buildHand(s, h, nmus) {
@@ -126,7 +132,7 @@ export class Player {
       for (const n of mine) n.t1 = Math.max(n.t0 + n.T + 0.015, n.t1 - n.cut);    // practised: let this key go earlier
       for (const F of H.fingers) {
         F.notes.sort((a, b) => a.t0 - b.t0);
-        for (let i = 1; i < F.notes.length; i++) { const a = F.notes[i - 1], b = F.notes[i]; a.t1 = Math.min(a.t1, Math.max(b.t0 - (a.midi === b.midi ? 0.15 : P.off), a.t0 + a.T + 0.03)); }
+        for (let i = 1; i < F.notes.length; i++) { const a = F.notes[i - 1], b = F.notes[i]; a.t1 = Math.min(a.t1, Math.max(b.t0 - (a.midi === b.midi ? 0.15 : P.off), a.t0 + a.T + P.tail)); a.rel = P.snap ? Math.max(P.relMin, Math.min(P.rel, P.snap * (b.t0 - a.t1))) : P.rel; }
       }
     }
     // the player sits in front of what is played: shoulders centred on the two hands (one hand: a little to its inner side)
@@ -151,7 +157,7 @@ export class Player {
     const W = H.way; let i = 1; while (i < W.length && W[i].leave < t) i++;
     if (i === 1 || W.length === 1) return W[0];
     const a = W[i - 2], b = W[i - 1], u = ease((t - b.leave) / Math.max(b.arrive - b.leave, 0.03));
-    return { y: a.y + (b.y - a.y) * u, x: a.x + (b.x - a.x) * u, z: 4 * u * (1 - u) * Math.min(this.par.arc * Math.max(0, Math.abs(b.y - a.y) - this.par.arc0), 0.03) };
+    return { y: a.y + (b.y - a.y) * u, x: a.x + (b.x - a.x) * u, z: 4 * u * (1 - u) * Math.min(this.now.arc * Math.max(0, Math.abs(b.y - a.y) - this.now.arc0), 0.03) };
   }
   overBlack(x, y) { return x + 0.012 > 0.052 && this.cfg.keys.some((k) => k.black && Math.abs(k.y - y) < 0.012); }
   // loud notes: the arm rises a little before the stroke and falls with it, up to P.drop metres each way
@@ -184,7 +190,7 @@ export class Player {
     if (n) { h += n.up + P.quick * Math.max(0, 1 - n.rest / 0.25); h += (P.gap - h) * ease((t - n.t0 + 0.08) / 0.07); }
     if (prev) {
       const s = spot(prev), end = near ? Math.max(Math.min(n.t0 - 0.06, prev.t1 + 0.28), prev.t1 + 0.06) : prev.t1 + 0.28, u = ease((t - prev.t1 - P.side) / Math.max(0.03, end - prev.t1 - P.side));
-      go(s, 1 - u); h = -this.cfg.dip + (h + this.cfg.dip) * ease((t - prev.t1) / P.rel);
+      go(s, 1 - u); h = -this.cfg.dip + (h + this.cfg.dip) * ease((t - prev.t1) / (prev.rel ?? P.rel));
     }
     if (P.within) {                                                  // never aim out of the hand's reach while the arm is on its way: the finger would swing back like a whip
       const r = HANDS[P.hand].reach[F.f][1], off = H.sg * (o.y - arm.y) * 1000, held = prev && t < prev.t1 + P.slip;

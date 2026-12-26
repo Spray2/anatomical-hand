@@ -2053,3 +2053,46 @@ Dieci brani migliorano, tre peggiorano, due sono uguali. Tre brani fanno oltre m
   accordi larghi, passaggio del pollice, pedale. Regressione della pagina principale non eseguita: nessun suo file è cambiato.
 - Le prime prove delle indicazioni sono state rifatte: lo strumento lasciava attiva ogni impostazione in quella dopo. Alcune regolazioni scartate prima
   di accorgersene (`early`, `move`, `free`, `hover` da sole) non sono state tutte ripetute; `move`, `free` e `hover` sì, insieme a `quick`, senza guadagno.
+
+## Velocità: la posizione della mano (2026-12-26, l'utente: "lavoriamo sulla velocità")
+
+**Perché le note veloci sbagliavano.** Su 5.698 note dei 60 brani di studio, con `HANDS[4]`: note a meno di 0,13 s dalla precedente, 39 errori ogni 100;
+oltre 0,4 s, 11. Ma non è la forza dei muscoli: con il braccio quasi fermo e un dito riposato anche le veloci riescono (circa 14). Pesano due cose:
+lo stesso dito che risuona entro 0,3 s, e il braccio che corre (oltre 400 mm/s: più di 60).
+
+1. **Note ribattute.** Il dito lasciava il tasto in 80 ms, troppo tardi per ribattere: il tasto non risaliva fino al punto in cui il martelletto si
+   riarma. Ora lo lascia subito dopo lo scatto (`snap`, `tail`, `relMin`). Prova con 7 combinazioni di dita, 8 ripetizioni: a 0,14 s riescono 80 note su 100 (prima
+   39), a 0,16 s 98 (prima 78). Sui brani il guadagno non si distingue dal caso. Far rimbalzare il braccio fra le note ribattute: scartato, risponde in ritardo.
+2. **La posizione della mano** (l'utente, dai suoi corsi: si sceglie dove mettere la mano guardando le note che arrivano, non la tonalità). La mano
+   non stava mai ferma perché il programma credeva che il pollice premesse bene un bianco solo fra 58 e 70 mm dal centro: misura fatta con il pollice
+   ancora di traverso. Rimisurata ogni 4 mm su 6 tasti: pulito da 32 a 88 mm. Nuove finestre, con 4 mm di margine o più, in `HANDS[5]`. Con cinque dita su cinque
+   tasti vicini (scale, terze, arpeggi, trilli; 5 posizioni) gli errori sono 0 a 4 e 6 note al secondo, 2 a 8, 11 a 10 (con le finestre vecchie 0, 2, 3, 20).
+3. **Scelta delle dita** (`fingerByRisk` in `arrange.js`). Il costo di una diteggiatura è il numero di errori da aspettarsi, imparato da
+   11.396 note suonate con 4 diteggiature per brano, buone e cattive (`tools/piano_fingers.mjs`: minimi quadrati con pesi mai negativi). Si confrontano solo dita diverse
+   sulla stessa nota: altrimenti il dito prende la colpa dei passaggi difficili (è successo, vedi l'esame). Spiega il 6,3 % di quelle differenze su brani lasciati fuori: poco. Da solo dava diteggiature assurde nei passaggi lenti (1 1 2 1 2): con calma quasi ogni dito va bene. Si aggiungono quindi le regole
+   dei corsi per principianti: restare in posizione, spostarsi nelle pause, mai lo stesso dito su due tasti di fila, un tasto che torna entro 1 s tiene il suo dito, note più alte con dita più alte (`shift`,
+   0,15 errori: STIMA). I pesi delle singole dita sono circa dimezzati a mano: STIMA. Risultati, mano destra: Re Mi Fa Sol La e ritorno 1 2 3 4 5 4 3 2 1;
+   Do Re Mi Re Mi Fa Sol La Sol Fa Mi Re 1 2 3 1 2 3 4 5 4 3 2 1 (prima 1 2 3 2 3 3 4 5 4 3 3 2). La scala di do esce 1 2 3 5 1 2 4 5, non la classica 1 2 3 1 2 3 4 5: senza
+   passaggio del pollice conviene fare meno spostamenti.
+4. **Mani nello stesso posto.** Se le due mani scritte nel file si trovano a meno di 85 mm (STIMA) l'una dall'altra, le note si ridividono, restando
+   dove si può a quanto è scritto. I 5 brani toccati, 4 esecuzioni: da 40,6 a 17,4 errori ogni 100 note, media dei brani; Clair de lune da 15 errori a 1–2 su 17 note.
+
+**Provato e scartato:** alzare di più la mano negli spostamenti (`arc`: 18,1 e 20,0 contro 15,6), braccio più pigro (`smooth` 8 o 10), motori del braccio più rigidi.
+
+**Esame**, a prima vista, 2 esecuzioni, 6 secondi per passaggio. Gli inizi dei brani erano già serviti, quindi si prendono passaggi più avanti.
+
+| Errori ogni 100 note | `HANDS[4]` (a161ece) | Nuova |
+|---|---|---|
+| Primo esame, 73 passaggi dal secondo 30: **non superato** | 28,6 | 30,3 |
+| Gli stessi dopo la correzione (non valgono più come esame) | 28,6 | 25,7 |
+| **Secondo esame, 62 passaggi dal secondo 55, mai usati** (2.575 note × 2) | **37,0** | **31,7** |
+| Secondo esame, media dei passaggi / mediana | 30,3 / 17,9 | 25,4 / 16,7 |
+
+- Nel primo esame la diteggiatura cambiava dito sui tasti ribattuti e in The Entertainer la divisione fra le mani mandava note acute alla sinistra. Corrette tutte e due.
+- Nel secondo 31 passaggi migliorano, 19 peggiorano, 12 sono uguali. Ricampionando i passaggi, la differenza sta fra −8,4 e −2,3 nel 90 % dei casi. Sono altri passaggi degli stessi
+  brani, non brani nuovi.
+- **Peggiorano alcuni brani lenti:** Gnossienne n. 1 e 3, Gymnopédie n. 1 e 3, La morte di Åse, Clair de lune (da 9,3 a 27,1). Causa non ancora cercata.
+- **Quello che resta:** i cambi di posizione. Sui brani di studio le note che arrivano con il braccio oltre 200 mm/s sono il 7 % e fanno il 25 % degli errori: le dita che
+  aspettano sfiorano i tasti mentre la mano si sposta. Manca il passaggio del pollice, che ne eviterebbe una parte.
+- Gli studi fatti con `HANDS[1–4]` suonano identici a prima (controllo su due brani). I quattro brani pronti usano ancora gli studi di prima: con le dita nuove andrebbero ristudiati.
+- Nessuna modifica al modello della mano. Regressione della pagina principale non eseguita: nessun suo file è cambiato.

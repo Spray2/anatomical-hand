@@ -85,8 +85,11 @@ went from 19.8 to 12.2 per 100 notes, nearly all from measuring where each finge
 corrections of practice did not generalise, but looking at why they were needed did: the thumb lay across the keys. Straightened
 (`HANDS[3]`): 18.5 to 12.1 errors per 100 notes at sight. Then 60 more pieces were studied (`practise` mode) and advice from piano teaching
 and from measurements on pianists was tried (`HANDS[4]`: black keys near their edge when mixed with white ones, hand shaped before it lands, fingers
-lifted more in fast notes): on 15 pieces never used before, 42.9 to 35.5 errors per 100 notes. Next: speed (half the tempo removes a third of the
-errors), both hands in the same register, wide chords, thumb-under, pedal.
+lifted more in fast notes): on 15 pieces never used before, 42.9 to 35.5 errors per 100 notes. Then speed (`HANDS[5]`): with the hand
+still five neighbouring keys go cleanly at 8 notes a second, so the fingering now chooses the position of the hand first (`fingerByRisk`), with
+the fingers' reach measured again; repeated keys are let go at once, and the notes are divided again where the two hands want the same place. On 62
+passages never used before: 37.0 to 31.7 errors per 100 notes; some slow pieces got worse. Next: why those got worse, thumb-under, wide chords, pedal;
+the built-in pieces still use the studies made with the earlier fingers. Later: the virtual player as an assistant that teaches piano.
 
 ## Open items
 

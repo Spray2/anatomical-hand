@@ -1,5 +1,5 @@
 // The physical stage: two hands, 88 keys, one MuJoCo model. Shared by the page's worker (worker.js) and the Node tests.
-import { Player, HAND } from './player.js?v=8';
+import { Player, HAND } from './player.js?v=9';
 import { context, Net, sight as recite } from './course.js?v=1';
 import { Action } from './action.js?v=1';
 
