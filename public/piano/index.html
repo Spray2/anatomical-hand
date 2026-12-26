@@ -21,6 +21,7 @@
   button[aria-pressed="true"] { border-color: var(--right); color: var(--right); }
   #score { max-width: min(340px, 100%); }
   label { display: flex; gap: 6px; align-items: center; color: var(--dim); }
+  #delay { width: 130px; accent-color: var(--right); } #delayms { min-width: 4.5em; font-variant-numeric: tabular-nums; }
   #msg { margin: 8px 0 0; min-height: 1.45em; font-variant-numeric: tabular-nums; }
   #info { margin: 2px 0 0; color: var(--dim); font-size: 13px; min-height: 1.45em; font-variant-numeric: tabular-nums; }
   body.drop #app::after { content: "Lascia qui il file MIDI"; position: absolute; inset: 12px; display: grid; place-items: center; border: 2px dashed var(--right); border-radius: 8px; background: #14171cd0; font-size: 20px; }
@@ -42,10 +43,11 @@
     <button id="study" disabled>Fai studiare</button>
     <label>Suona <select id="ready" disabled><option value="study">dopo aver studiato il brano</option><option value="old" hidden>con lo studio di prima</option><option value="course">a prima vista, dopo il corso</option><option value="none">a prima vista, senza corso</option></select></label>
     <label title="Per i file in cui tutte le note hanno la stessa intensità"><input type="checkbox" id="express" checked disabled> con espressione</label>
+    <label title="L’immagine aspetta il suono. Alzalo se vedi i tasti scendere prima di sentire la nota: desktop remoto, cuffie Bluetooth">Ritardo audio <input type="range" id="delay" min="0" max="600" step="10" value="0"><output id="delayms" for="delay">0 ms</output></label>
   </div>
   <p id="msg" role="status">Caricamento delle mani…</p>
   <p id="info"></p>
 </div>
-<script type="module" src="./main.js?v=9"></script>
+<script type="module" src="./main.js?v=10"></script>
 </body>
 </html>

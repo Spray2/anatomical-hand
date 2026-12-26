@@ -181,7 +181,13 @@ async function audio() {
   if (!ctx) { ctx = new AudioContext(); await ctx.audioWorklet.addModule('./worklet.js?v=1'); voice = new AudioWorkletNode(ctx, 'piano', { numberOfInputs: 0, outputChannelCount: [2] }); const c = ctx.createDynamicsCompressor(); voice.connect(c).connect(ctx.destination); }
   await ctx.resume();
 }
-const now = () => (live?.t0 === null || !live ? live?.from ?? 0 : ctx.currentTime - live.t0 - (ctx.outputLatency || 0));
+// The picture follows the sound that is heard. After the audio clock come: the latency the browser declares; CHAIN, measured on one
+// PC (2026-12-26): 6 ms of the compressor's look-ahead and about 4 ms of output buffer; and what the browser cannot see (remote
+// desktop, Bluetooth), set by ear with the slider and kept in this browser, apart from the studies.
+const CHAIN = 0.010, DELAY = 'anatomical-hand.piano.delay'; let extra = 0;      // s
+function setDelay(ms) { ms = Math.max(0, Math.min(600, Number(ms) || 0)); extra = ms / 1000; $('delay').value = ms; $('delayms').textContent = `${ms} ms`; }
+const sent = () => (live?.t0 === null || !live ? live?.from ?? 0 : ctx.currentTime - live.t0);      // what is being sent to the audio output
+const now = () => (live?.t0 === null || !live ? live?.from ?? 0 : sent() - (ctx.outputLatency || 0) - CHAIN - extra);      // what is heard
 const send = (events) => voice.port.postMessage(events.map((e) => ({ ...e, at: live.t0 + e.t })));
 function begin(from) { live.from = from; live.t0 = ctx.currentTime + 0.12 - from; voice.port.postMessage('stop'); send(take.events.filter((e) => e.t >= from)); }
 function buttons() {
@@ -270,7 +276,7 @@ function show(t) {
   const glow = {}; for (const e of take.events) { if (e.t > t) break; glow[e.midi] = e.type === 'strike' ? 1 : 0; }
   seatAt(f.seat); draw(f, glow);
 }
-async function pace(t) {                                             // the computing must stay ahead of the clock
+async function pace(t) {                                             // the computing must stay ahead of the sound, not of the picture
   if (!live || live.paused || take.r) return;
   if (!live.wait && take.t - t < 0.25) { live.wait = true; await ctx.suspend(); $('msg').textContent = 'Un attimo: il calcolo raggiunge le mani…'; }
   else if (live.wait && take.t - t > 2) { live.wait = false; await ctx.resume(); $('msg').textContent = `Dal vivo: ${piece.title}`; }
@@ -279,7 +285,7 @@ let hold = false, count = 0;
 function loop() {
   if (hold || !still || (busy && count++ % 6)) return;           // while studying the processor is for the hands controls.update();
   if (live && live.t0 !== null && take) {
-    const t = now(); show(t); drawRoll(t); pace(t);
+    const t = now(); show(t); drawRoll(t); pace(sent());
     if (live.wait && take.r) { live.wait = false; if (!live.paused) ctx.resume(); }
     if (take.r && t > take.r.duration + 0.5) { halt(); $('msg').textContent = verdict(take.r); drawRoll(piece.T); }
   } else show(take?.r ? 1e9 : 0);
@@ -293,6 +299,8 @@ try {
   for (let v = 30; v <= 120; v += 10) $('speed').add(new Option(`${v} %`, v, v === 100, v === 100));
   if (Object.values(mine.fix).some((f) => !f.set)) { label(Object.values(mine.pieces), cfg, mine.fix); for (const f of Object.values(mine.fix)) f.set ??= { speed: 0, max: 0 }; keep(); }   // speed 0: not found, do not look again
   list('elise'); build(); await first.ready; await pick(); addEventListener('resize', resize); resize();
+  try { setDelay(localStorage.getItem(DELAY)); } catch { /* storage not readable: no extra delay */ }
+  $('delay').oninput = () => { setDelay($('delay').value); try { localStorage.setItem(DELAY, $('delay').value); } catch { /* full: valid until the page closes */ } };
   $('play').onclick = play; $('stop').onclick = halt; $('study').onclick = practise; $('load').onclick = () => $('file').click();
   $('file').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openMidi(f); };
   $('score').onchange = () => { $('msg').textContent = recall() || 'Pronto.'; pick(); };

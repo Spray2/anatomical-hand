@@ -2096,3 +2096,19 @@ lo stesso dito che risuona entro 0,3 s, e il braccio che corre (oltre 400 mm/s: 
   aspettano sfiorano i tasti mentre la mano si sposta. Manca il passaggio del pollice, che ne eviterebbe una parte.
 - Gli studi fatti con `HANDS[1–4]` suonano identici a prima (controllo su due brani). I quattro brani pronti usano ancora gli studi di prima: con le dita nuove andrebbero ristudiati.
 - Nessuna modifica al modello della mano. Regressione della pagina principale non eseguita: nessun suo file è cambiato.
+
+## Pianoforte: suono e immagine (2026-12-26)
+
+**Perché.** Premendo Suona si vedevano i tasti scendere prima di sentire le note. L'ascolto era da un altro PC, in desktop remoto.
+
+**Misure** sul PC dell'utente, «Per Elisa», audio muto: latenza dichiarata dal browser 32 ms nell'app Claude e 64 ms in Edge, già tolta
+dall'orologio dell'immagine. Non compensati: 6 ms del compressore (attacco delle note registrato dopo il compressore) e circa 4 ms di buffer
+(mediana, da `getOutputTimestamp`). Nessuna interruzione dell'audio; in Edge 32 fotogrammi al secondo.
+
+**Causa del ritardo visibile: deduzione, non misura.** È il tratto audio del desktop remoto, che il browser non vede.
+
+**Cosa cambia.** `now()` toglie anche `CHAIN` (10 ms) e il valore del cursore «Ritardo audio» (0–600 ms), che si regola a orecchio e resta nel
+browser in una voce separata dagli studi. Il controllo che il calcolo resti avanti (`pace`) usa ora l'orologio del suono inviato, non quello
+dell'immagine: con l'immagine in attesa, le note sarebbero potute arrivare tardi al suono.
+
+**Limiti.** I 10 ms vengono da un solo PC. Il ritardo della rete può variare; il cursore no.
