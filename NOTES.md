@@ -2072,8 +2072,8 @@ lo stesso dito che risuona entro 0,3 s, e il braccio che corre (oltre 400 mm/s: 
    sulla stessa nota: altrimenti il dito prende la colpa dei passaggi difficili (è successo, vedi l'esame). Spiega il 6,3 % di quelle differenze su brani lasciati fuori: poco. Da solo dava diteggiature assurde nei passaggi lenti (1 1 2 1 2): con calma quasi ogni dito va bene. Si aggiungono quindi le regole
    dei corsi per principianti: restare in posizione, spostarsi nelle pause, mai lo stesso dito su due tasti di fila, un tasto che torna entro 1 s tiene il suo dito, note più alte con dita più alte (`shift`,
    0,15 errori: STIMA). I pesi delle singole dita sono circa dimezzati a mano: STIMA. Risultati, mano destra: Re Mi Fa Sol La e ritorno 1 2 3 4 5 4 3 2 1;
-   Do Re Mi Re Mi Fa Sol La Sol Fa Mi Re 1 2 3 1 2 3 4 5 4 3 2 1 (prima 1 2 3 2 3 3 4 5 4 3 3 2). La scala di do esce 1 2 3 5 1 2 4 5, non la classica 1 2 3 1 2 3 4 5: senza
-   passaggio del pollice conviene fare meno spostamenti.
+   Do Re Mi Re Mi Fa Sol La Sol Fa Mi Re 1 2 3 1 2 3 4 5 4 3 2 1 (prima 1 2 3 2 3 3 4 5 4 3 3 2). La scala di do esce 1 2 3 5 1 2 4 5, non la classica 1 2 3 1 2 3 4 5: era
+   un'impostazione sbagliata, corretta in `HANDS[6]` (sezione «Scale»).
 4. **Mani nello stesso posto.** Se le due mani scritte nel file si trovano a meno di 85 mm (STIMA) l'una dall'altra, le note si ridividono, restando
    dove si può a quanto è scritto. I 5 brani toccati, 4 esecuzioni: da 40,6 a 17,4 errori ogni 100 note, media dei brani; Clair de lune da 15 errori a 1–2 su 17 note.
 
@@ -2113,3 +2113,43 @@ browser in una voce separata dagli studi. Il controllo che il calcolo resti avan
 dell'immagine: con l'immagine in attesa, le note sarebbero potute arrivare tardi al suono.
 
 **Limiti.** I 10 ms vengono da un solo PC. Il ritardo della rete può variare; il cursore no.
+
+## Scale: le dita dei metodi e il passaggio del pollice (2026-12-26, l'utente: «mi sembra un grave problema di impostazione»)
+
+**Il problema.** La scala di do usciva 1 2 3 5 1 2 4 5 invece di 1 2 3 1 2 3 4 5. In 12 scale maggiori di due ottave, andata e ritorno, le due mani, a 3 e 6 note
+al secondo, solo 458 dita su 1.392 erano quelle dei metodi. Aveva ragione l'utente, e la spiegazione data sopra («senza passaggio del pollice conviene») era sbagliata: **era un'impostazione, non un limite della mano.**
+La regola «note più alte con dita più alte» puniva proprio il passaggio, e i pesi imparati venivano da diteggiature che non l'avevano quasi mai. Suonate con le dita dei
+metodi, le stesse scale non sbagliano di più (14 errori ogni 100 note contro 16), e il pollice preme pulito fin sotto il palmo (misurato da −16 a 44 mm dal centro della mano).
+
+1. **Dita** (`scales.js`): tabelle per 12 maggiori, 12 minori armoniche, cromatica e arpeggi maggiori e minori. Fonti: C. Chang, *Fundamentals of Piano Practice*, III.5
+   (maggiori e passaggio del pollice); University of Evansville, *Scales*, faculty.evansville.edu/gu2/Scales.htm (maggiori, minori, arpeggi). Arpeggio di si bemolle minore: STIMA. Valgono per
+   serie di almeno 6 note singole di scala (5 di arpeggio) nella stessa direzione; la nota estrema prende il dito successivo invece del pollice. Ora 1.392 su 1.392.
+2. **Passaggio.** Il dito che ha appena suonato restava impigliato fra i tasti: gli interossei che lo tirano di lato lo spingono anche in basso. Intorno a un passaggio la
+   spinta laterale pesa meno (`wab`), il dito segue la mano con un attimo di ritardo (`slip`, `lax`), il braccio scorre invece di saltellare (`smooth`) e il pollice passa
+   basso (`tuck`). Tutti valori trovati per prova: STIME. Usati in tutto il brano peggioravano la musica (18,1 errori contro 16,3): valgono solo dove il pollice passa.
+3. **Brani lenti peggiorati con `HANDS[5]`: due cause.** Nei salti lunghi il braccio partiva all'ultimo momento e andava veloce; il mignolo restava arricciato, con un interosseo al
+   massimo, e premeva 130–200 ms dopo. Ora, se c'è tempo, il braccio impiega fino a 1,5 volte tanto (`calm`) e lascia l'ultima nota un po' prima (ne tiene almeno il 75 %: STIMA; non c'è il pedale). E
+   negli accordi larghi il pollice doveva prendere tasti neri a 84 mm, dove non arriva in avanti: ora al massimo 77.
+4. **Il sol diesis di Per Elisa.** Nel giro della sinistra mi, mi, sol diesis il pollice si fermava 33 mm prima del tasto nero, sempre: disteso di lato è più corto in avanti. Ora la mano entra fino
+   a 12 mm in più fra i tasti (`inWide`, STIMA; con 25 mm i brani peggiorano: 13,2 contro 12,1). Trovato solo perché lo studio non riusciva a correggerlo.
+
+| Errori ogni 100 note, dita dei metodi | 3/s | 5/s | 7/s |
+|---|---|---|---|
+| Scale maggiori (do, re, si b) | | 2 | 7 |
+| Scale minori (9 tonalità) | | 2 | |
+| Cromatica (da do e da sol) | | 0 | |
+| Arpeggi di due ottave (do, sol, mi b, si b; prima 20) | 7 | 16 | |
+
+| A prima vista, 2 esecuzioni | `HANDS[5]` (b1bea9e) | `HANDS[6]` |
+|---|---|---|
+| Inizi dei 60 brani di studio (serviti per le prove) | 16,3 | 12,1 |
+| **Primo esame: 58 passaggi dal secondo 80, mai usati** (prima del punto 4) | **23,3** | **20,7** |
+| **Secondo esame: 54 passaggi dal secondo 100, mai usati** (versione finale) | **29,4** | **25,6** |
+| Secondo esame, media dei passaggi / mediana | 24,6 / 18,2 | 21,1 / 16,7 |
+
+Nel primo esame 32 passaggi migliorano, 15 peggiorano, 11 sono uguali; nel secondo 25, 17 e 12. Ricampionandoli la differenza sta, nel 90 % dei casi, fra −4,1 e −1,2 e fra −6,1 e −1,6.
+
+**Provato e scartato:** spinta laterale ridotta in tutti i salti (il dito ondeggia di 2 cm), braccio due o tre volte più calmo, impostazioni del passaggio in tutto il brano.
+
+**Limiti.** Nel passaggio il pollice attraversa le altre dita fino a 7 mm (i contatti fra le dita non sono nel modello): in una mano vera si sfiorano. Gli arpeggi della sinistra in mi bemolle restano i
+peggiori (circa 21). La morte di Åse peggiora nel primo esame (da 27 a 40) e migliora nel secondo (da 69 a 52): resta fra i brani difficili. Gli studi fatti con `HANDS[1–5]` suonano identici a prima. Nessuna modifica al modello della mano.

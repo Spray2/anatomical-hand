@@ -88,8 +88,9 @@ and from measurements on pianists was tried (`HANDS[4]`: black keys near their e
 lifted more in fast notes): on 15 pieces never used before, 42.9 to 35.5 errors per 100 notes. Then speed (`HANDS[5]`): with the hand
 still five neighbouring keys go cleanly at 8 notes a second, so the fingering now chooses the position of the hand first (`fingerByRisk`), with
 the fingers' reach measured again; repeated keys are let go at once, and the notes are divided again where the two hands want the same place. On 62
-passages never used before: 37.0 to 31.7 errors per 100 notes; some slow pieces got worse. Next: why those got worse, thumb-under, wide chords, pedal;
-the built-in pieces still use the studies made with the earlier fingers. Later: the virtual player as an assistant that teaches piano.
+passages never used before: 37.0 to 31.7 errors per 100 notes; some slow pieces got worse. Then the fingering of the method books (`HANDS[6]`, `scales.js`):
+scales and arpeggios in all keys use it, with the thumb passing under; the arm takes jumps more calmly and wide chords keep the thumb closer. On 54 passages
+never used before: 29.4 to 25.6 errors per 100 notes. Next: fast scales (7 a second), left-hand arpeggios, wide chords, pedal. Later: the virtual player as an assistant that teaches piano.
 
 ## Open items
 
