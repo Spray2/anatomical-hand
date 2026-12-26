@@ -2091,6 +2091,7 @@ lo stesso dito che risuona entro 0,3 s, e il braccio che corre (oltre 400 mm/s: 
 - Nel primo esame la diteggiatura cambiava dito sui tasti ribattuti e in The Entertainer la divisione fra le mani mandava note acute alla sinistra. Corrette tutte e due.
 - Nel secondo 31 passaggi migliorano, 19 peggiorano, 12 sono uguali. Ricampionando i passaggi, la differenza sta fra −8,4 e −2,3 nel 90 % dei casi. Sono altri passaggi degli stessi
   brani, non brani nuovi.
+- Sugli inizi dei 60 brani di studio, più facili, il guadagno è piccolo: da 17,0 a 16,3 (2 esecuzioni). Il risultato dopo lo studio non è stato misurato.
 - **Peggiorano alcuni brani lenti:** Gnossienne n. 1 e 3, Gymnopédie n. 1 e 3, La morte di Åse, Clair de lune (da 9,3 a 27,1). Causa non ancora cercata.
 - **Quello che resta:** i cambi di posizione. Sui brani di studio le note che arrivano con il braccio oltre 200 mm/s sono il 7 % e fanno il 25 % degli errori: le dita che
   aspettano sfiorano i tasti mentre la mano si sposta. Manca il passaggio del pollice, che ne eviterebbe una parte.
