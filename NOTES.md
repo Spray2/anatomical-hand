@@ -2149,6 +2149,17 @@ metodi, le stesse scale non sbagliano di più (14 errori ogni 100 note contro 16
 
 Nel primo esame 32 passaggi migliorano, 15 peggiorano, 11 sono uguali; nel secondo 25, 17 e 12. Ricampionandoli la differenza sta, nel 90 % dei casi, fra −4,1 e −1,2 e fra −6,1 e −1,6.
 
+**I quattro brani pronti, ristudiati con le dita nuove** (`tests/piano_study.mjs`, 7 minuti al massimo). 12 esecuzioni ciascuno, con ±1 ms casuale:
+
+| | Studio di prima: esecuzioni senza errori, voto | Nuovo |
+|---|---|---|
+| Per Elisa (26 note) | 10 su 12, 9,7 | 9 su 12, 9,8 |
+| Inno alla gioia (78) | 10 su 12, 9,7 | 12 su 12, 9,7 |
+| Minuetto in sol (101) | 0 su 12, 9,5 | 11 su 12, 9,7 |
+| Preludio in do (66) | 0 su 12, 9,0 | 0 su 12, 9,4 |
+
+Nel Preludio le note ci sono tutte, ma il mignolo destro sfiora ancora 1–2 volte il mi.
+
 **Provato e scartato:** spinta laterale ridotta in tutti i salti (il dito ondeggia di 2 cm), braccio due o tre volte più calmo, impostazioni del passaggio in tutto il brano.
 
 **Limiti.** Nel passaggio il pollice attraversa le altre dita fino a 7 mm (i contatti fra le dita non sono nel modello): in una mano vera si sfiorano. Gli arpeggi della sinistra in mi bemolle restano i
