@@ -49,7 +49,7 @@ export const HANDS = {
   3: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3, along: 3, firmT: 3, sideT: 5, deep: 0.044, inT: 0.02, inMix: 0.02 } },
   4: { nat: { 1: 2.6, 2: 1, 3: 0, 4: -1, 5: -1.45 }, reach: { 1: [[58, 70], [26, 72]], 2: [[-4, 20], [-6, 26]], 3: [[-14, 10], [-18, 14]], 4: [[-24, 4], [-27, 8]], 5: [[-35, -8], [-38, -6]] }, out: 0.002, par: { early: 0, smooth: 3, along: 3, firmT: 3, sideT: 5, deep: 0.044, inT: 0.02, inMix: 0, deepF: 0.044, front: 0.062, shape: 0.03, quick: 0.006 } },
   5: { nat: { 1: 2.1, 2: 1, 3: 0, 4: -1, 5: -1.6 }, reach: { 1: [[40, 80], [40, 84]], 2: [[-4, 24], [-4, 34]], 3: [[-24, 12], [-22, 12]], 4: [[-26, 4], [-34, 4]], 5: [[-40, -6], [-46, -6]] }, out: 0.002, shift: 0.15, risk: [0.02, 0.02, 0.12, 0.06, 0, 0.04, 0, 0.05, 0.12, 0.015, 0.043, 0, 0.057, 0.06, 0.1, 0.005, 0, 0.244, 0.018, 0, 0.054, 0.031, 0.023, 0, 0, 0, 0], par: { early: 0, smooth: 3, along: 3, firmT: 3, sideT: 5, deep: 0.044, inT: 0.02, inMix: 0, deepF: 0.044, front: 0.062, shape: 0.03, quick: 0.006, snap: 0.3, tail: 0.005, relMin: 0.02 } },
-  6: { nat: { 1: 2.1, 2: 1, 3: 0, 4: -1, 5: -1.6 }, reach: { 1: [[40, 80], [40, 84]], 2: [[-4, 24], [-4, 34]], 3: [[-24, 12], [-22, 12]], 4: [[-26, 4], [-34, 4]], 5: [[-40, -6], [-46, -6]] }, out: 0.002, shift: 0.15, books: 1, under: -8, risk: [0.02, 0.02, 0.12, 0.06, 0, 0.04, 0, 0.05, 0.12, 0.015, 0.043, 0, 0.057, 0.06, 0.1, 0.005, 0, 0.244, 0.018, 0, 0.054, 0.031, 0.023, 0, 0, 0, 0], par: { early: 0, smooth: 3, along: 3, firmT: 3, sideT: 5, deep: 0.044, inT: 0.02, inMix: 0, deepF: 0.044, front: 0.062, shape: 0.03, quick: 0.006, snap: 0.3, tail: 0.005, relMin: 0.02 }, pass: { smooth: 30, slip: 0.08, lax: 4, tuck: 0.006, wab: 0.4 } } };
+  6: { nat: { 1: 2.1, 2: 1, 3: 0, 4: -1, 5: -1.6 }, reach: { 1: [[40, 80], [40, 77]], 2: [[-4, 24], [-4, 34]], 3: [[-24, 12], [-22, 12]], 4: [[-26, 4], [-34, 4]], 5: [[-40, -6], [-46, -6]] }, out: 0.002, shift: 0.15, books: 1, under: -8, risk: [0.02, 0.02, 0.12, 0.06, 0, 0.04, 0, 0.05, 0.12, 0.015, 0.043, 0, 0.057, 0.06, 0.1, 0.005, 0, 0.244, 0.018, 0, 0.054, 0.031, 0.023, 0, 0, 0, 0], par: { early: 0, smooth: 3, along: 3, firmT: 3, sideT: 5, deep: 0.044, inT: 0.02, inMix: 0, deepF: 0.044, front: 0.062, shape: 0.03, quick: 0.006, snap: 0.3, tail: 0.005, relMin: 0.02, calm: 1.5 }, pass: { smooth: 30, slip: 0.08, lax: 4, tuck: 0.006, wab: 0.4 } } };
 const POSE = { 1: [-0.1, 0.35, -0.1, -0.15], 2: [0.5, 0.05, 0.7, 0.35], 3: [0.5, 0, 0.75, 0.35], 4: [0.5, 0, 0.75, 0.35], 5: [0.45, -0.05, 0.6, 0.3] };
 const ELBOW_Y = -0.0074;            // m, right elbow from the hand's middle line in duo.xml's neutral posture
 const SHOULDER = 0.19;             // m from the middle of the body to the shoulder, as in tools/compose_piano.py
@@ -84,7 +84,7 @@ export class Player {
     this.jacR = new mj.DoubleBuffer(3 * model.nv);
     mj.mj_forward(model, data);
     this.hands = ['R', 'L'].map((s, h) => this.buildHand(s, h, nmus));
-    this.par = { kp: 1200, kt: 0.15, kd: 0.03, hover: 0.018, rel: 0.08, hold: 0.6, lam: 2e-5, pull: 0.5, kx: 350, bx: 3, fmax: 6, room: 1, smooth: 10, arc: 0.4, clear: 1, idle: 0.012, early: -0.015, stay: 0.02, away: 0.003, aim: 0.6, off: 0.24, gap: 0, xin: 0.008, xroom: 0.012, kpa: 600, kta: 200, kda: 0.05, ki: 1000, ahead: 0.002, att: 0.01, kw: 4, move: 0.08, lead: 0.006, arc0: 0.02, ff: 1, ffa: 0.7, lax: 20, set: 0.2, keep: 0.5, within: 1, margin: 4, slip: 0, mlead: 0.005, free: 0.03, wq: [1, 1, 1], side: 0.02, hand: HAND, wab: 1, tuck: 0, along: 0, firmT: 1, sideT: 1, inT: 0, deep: 0, deepF: 0, front: 0, frontT: 0.062, shape: 0, quick: 0, snap: 0, relMin: 0.03, tail: 0.03, inMix: 0, mixT: 0.35,  drop: 0.003, firm: 2, back: 0.4 };
+    this.par = { kp: 1200, kt: 0.15, kd: 0.03, hover: 0.018, rel: 0.08, hold: 0.6, lam: 2e-5, pull: 0.5, kx: 350, bx: 3, fmax: 6, room: 1, smooth: 10, arc: 0.4, clear: 1, idle: 0.012, early: -0.015, stay: 0.02, away: 0.003, aim: 0.6, off: 0.24, gap: 0, xin: 0.008, xroom: 0.012, kpa: 600, kta: 200, kda: 0.05, ki: 1000, ahead: 0.002, att: 0.01, kw: 4, move: 0.08, lead: 0.006, arc0: 0.02, ff: 1, ffa: 0.7, lax: 20, set: 0.2, keep: 0.5, within: 1, margin: 4, slip: 0, mlead: 0.005, free: 0.03, wq: [1, 1, 1], side: 0.02, hand: HAND, wab: 1, tuck: 0, leap: 1, calm: 1, legato: 0.75, along: 0, firmT: 1, sideT: 1, inT: 0, deep: 0, deepF: 0, front: 0, frontT: 0.062, shape: 0, quick: 0, snap: 0, relMin: 0.03, tail: 0.03, inMix: 0, mixT: 0.35,  drop: 0.003, firm: 2, back: 0.4 };
     this.now = this.par; this.notes = []; this.fix = new Map(); this.best = new Map(); this.time0 = 0;
   }
   buildHand(s, h, nmus) {
@@ -148,6 +148,7 @@ export class Player {
         const a = H.way[i - 1], b = H.way[i], dist = Math.hypot(b.y - a.y, b.x - a.x);
         b.arrive = b.t0 - Math.max(P.early, Math.min(0.05, 0.3 * (b.t0 - a.t - 0.15) + P.early)) - Math.max(...b.ns.map((n) => n.come));   // unhurried: arrive before the stroke; in a rush: during it
         b.leave = Math.max(a.t + P.stay, b.arrive - (P.move + 0.8 * dist));
+        if (P.calm > 1) { const free = Math.max(...H.way.slice(0, i).flatMap((w) => w.ns.map((n) => n.t0 + n.T + P.legato * (Math.min(n.t1, b.leave - P.free) - n.t0 - n.T)))) + P.free; b.leave = Math.max(Math.min(b.leave, free), b.arrive - P.calm * (P.move + 0.8 * dist)); }   // time to spare: a calmer move
         if (dist > 0.004) for (const w of H.way.slice(0, i)) for (const n of w.ns) n.t1 = Math.min(n.t1, Math.max(b.leave - P.free, n.t0 + n.T + 0.03));
       }
       for (const n of mine) n.t1 = Math.max(n.t0 + n.T + 0.015, n.t1 - n.cut);    // practised: let this key go earlier
@@ -177,8 +178,8 @@ export class Player {
   armAt(H, t) {
     const W = H.way; let i = 1; while (i < W.length && W[i].leave < t) i++;
     if (i === 1 || W.length === 1) return W[0];
-    const a = W[i - 2], b = W[i - 1], u = ease((t - b.leave) / Math.max(b.arrive - b.leave, 0.03));
-    return { y: a.y + (b.y - a.y) * u, x: a.x + (b.x - a.x) * u, z: 4 * u * (1 - u) * Math.min(this.now.arc * Math.max(0, Math.abs(b.y - a.y) - this.now.arc0), 0.03) };
+    const a = W[i - 2], b = W[i - 1], leap = b.t0 > t ? ease((Math.abs(b.y - a.y) - 0.04) / 0.06) : 0, u = ease((t - b.leave) / Math.max(b.arrive - b.leave, 0.03));
+    return { leap, y: a.y + (b.y - a.y) * u, x: a.x + (b.x - a.x) * u, z: 4 * u * (1 - u) * Math.min(this.now.arc * Math.max(0, Math.abs(b.y - a.y) - this.now.arc0), 0.03) };
   }
   overBlack(x, y) { return x + 0.012 > 0.052 && this.cfg.keys.some((k) => k.black && Math.abs(k.y - y) < 0.012); }
   // loud notes: the arm rises a little before the stroke and falls with it, up to P.drop metres each way
@@ -353,7 +354,7 @@ export class Player {
       const g = mj.mju_muscleGain(len[a], vel[a], mu.lr, mu.acc0, mu.g), b = mj.mju_muscleBias(len[a], mu.lr, mu.acc0, mu.b);
       for (let k = ra[a]; k < ra[a] + rn[a]; k++) { const h = H.row[ci[k]]; if (h < 0) continue; c[h] = mom[k] * g; tau[h] -= mom[k] * b; }
     });
-    const W = this.par.wq, P = H.P; H.J.forEach((x, h) => { const w = h > 6 && (h - 7) % 4 === 1 ? 1 - (1 - P.wab) * (H.fingers[(h - 3) >> 2].goal.fly ?? 0) : W[h < 3 ? 0 : h < 7 ? 1 : 2]; if (w !== 1) { tau[h] *= w; for (let i = 0; i < n; i++) H.C[i][h] *= w; } });
+    const W = this.par.wq, P = H.P, side = Math.min(P.wab, 1 - (1 - P.leap) * (H.arm.leap ?? 0)); H.J.forEach((x, h) => { const w = h > 6 && (h - 7) % 4 === 1 ? 1 - (1 - side) * (H.fingers[(h - 3) >> 2].goal.fly ?? 0) : W[h < 3 ? 0 : h < 7 ? 1 : 2]; if (w !== 1) { tau[h] *= w; for (let i = 0; i < n; i++) H.C[i][h] *= w; } });
     let tr = 0; const Hm = H.H, f = H.f;
     for (let i = 0; i < n; i++) {
       const c = H.C[i]; let s = 0; for (let h = 0; h < nh; h++) s += c[h] * tau[h]; f[i] = s;
